@@ -29,7 +29,7 @@ input,select{min-height:46px;border:1px solid var(--line);border-radius:10px;pad
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
-<body>
+<body data-v="rec">
 <style>
 .top{background:var(--slate);color:#f3f5f4;padding:16px max(4vw,14px) 0}
 .top h1{font-size:clamp(30px,7vw,44px)}
@@ -40,16 +40,23 @@ input,select{min-height:46px;border:1px solid var(--line);border-radius:10px;pad
 .stats div{flex:1;padding:9px 4px 11px;border-right:1px solid #34434a}.stats div:last-child{border:0}
 .stats b{font:700 28px/1 "Barlow Condensed",sans-serif;display:block}.stats span{font-size:13px;color:#b9c3c8}
 .stats .sg b{color:#7fdba9}.stats .sr b{color:#ff8a7a}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:#141d21;border-radius:12px;padding:4px;margin-top:12px}
+.tabs button{border:0;background:transparent;color:#b9c3c8;min-height:42px;font-size:15px;border-radius:9px;padding:0 4px}
+.tabs button.on{background:var(--acc);color:#fff}
+body[data-v=ped] #fRec,body[data-v=ped] #stRec,body[data-v=his] #fRec,body[data-v=his] #stRec{display:none}
+body[data-v=ped] .meta,body[data-v=his] .meta{grid-template-columns:1fr;margin-bottom:14px}
+body:not([data-v=rec]) #v-rec,body:not([data-v=ped]) #v-ped,body:not([data-v=his]) #v-his{display:none}
 .stripe{height:7px;background:repeating-linear-gradient(-45deg,var(--acc) 0 12px,var(--slate) 12px 24px)}
 #net{font-size:13px;color:#b9c3c8;margin:8px 0 0}
 </style>
 <header class="top"><div class="wrap">
-  <h1>Recepción de material</h1>
+  <h1 id="ttl">Recepción de material</h1>
+  <nav class="tabs" id="tabs"><button type="button" data-v="rec" class="on">Recepción</button><button type="button" data-v="ped">Pedido</button><button type="button" data-v="his">Pedidos</button></nav>
   <div class="meta">
     <div><label for="obra">Obra</label><input id="obra" placeholder="Nombre de la obra" autocomplete="off"></div>
-    <div><label for="fecha">Fecha</label><input id="fecha" type="date"></div>
+    <div id="fRec"><label for="fecha">Fecha</label><input id="fecha" type="date"></div>
   </div>
-  <div class="stats">
+  <div class="stats" id="stRec">
     <div><b id="sN">0</b><span>materiales</span></div>
     <div class="sg"><b id="sB">0</b><span>buen estado</span></div>
     <div class="sr"><b id="sM">0</b><span>con devolución</span></div>
@@ -92,10 +99,44 @@ input,select{min-height:46px;border:1px solid var(--line);border-radius:10px;pad
 .days div{display:flex;gap:8px;flex-wrap:wrap}.days button{min-height:40px;font-size:14px;font-weight:500}
 .days button.on{background:var(--ink);color:var(--bg)}
 </style>
-<main class="wrap">
+<main class="wrap" id="v-rec">
   <div id="list"></div>
   <details class="days" id="days"><summary>Días anteriores</summary><div id="dlist"></div></details>
 </main>
+
+<style>
+.pband{margin:14px max(4vw,14px) 4px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.pband .ph1{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.pband h2{font-size:26px}
+.pband .pm{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;margin-top:8px}
+.pband label{font-size:13px;color:var(--mut);display:block}
+.pst{display:flex;gap:16px;margin-top:10px;font-size:14px;color:var(--mut)}
+.pst b{font:700 24px/1 "Barlow Condensed",sans-serif;color:var(--ink);margin-right:4px}
+.pst .g b{color:var(--ok)}.pst .o b{color:var(--acc)}
+#plist{padding:8px max(4vw,14px) 0}
+.chk{min-height:46px;font-size:15px;padding:0 6px}
+.r.ok{border-color:var(--ok);background:var(--okBg)}
+.r.ok .chk{background:var(--ok);border-color:var(--ok);color:#fff}
+.hl{padding:14px max(4vw,14px) 0}
+.hc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.hc h3{margin:0;font:700 22px/1.1 "Barlow Condensed",sans-serif}
+.hc .hm{font-size:14px;color:var(--mut);margin:4px 0 0}
+.hc .hs{font-size:14px;margin:6px 0 0;color:var(--ink)}
+.hc .ha{display:flex;gap:8px;margin-top:10px}.hc .ha button{min-height:44px}
+.hc .op{background:var(--acc);border-color:var(--acc);color:#fff;flex:1}
+.hc .dl.sure{background:var(--bad);border-color:var(--bad);color:#fff}
+.hc.cur{border-color:var(--acc);border-width:2px}
+.prog{height:6px;border-radius:9px;background:var(--line);margin-top:8px;overflow:hidden}.prog i{display:block;height:100%;background:var(--ok)}
+</style>
+<main class="wrap" id="v-ped">
+  <div class="pband">
+    <div class="ph1"><h2 id="pTit">Pedido</h2><button type="button" id="pNew">+ Nuevo pedido</button></div>
+    <div class="pm"><div><label for="pfecha">Fecha del pedido</label><input id="pfecha" type="date"></div></div>
+    <div class="pst"><span><b id="pN">0</b>materiales</span><span class="g"><b id="pS">0</b>pedidos</span><span class="o"><b id="pP">0</b>pendientes</span></div>
+  </div>
+  <div id="plist"></div>
+</main>
+<main class="wrap" id="v-his"><div class="hl" id="hlist"></div></main>
 
 <style>
 .bar{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--card);border-top:1px solid var(--line);padding:10px max(4vw,12px) calc(10px + env(safe-area-inset-bottom));box-shadow:0 -6px 20px rgba(0,0,0,.08)}
@@ -151,9 +192,9 @@ const dp=document.createElement('datalist');dp.id='provs';document.body.appendCh
 /* datos: se guardan primero en el teléfono */
 let items=[];
 const IDB={d:null,
-  open(){return new Promise((ok,ko)=>{const r=indexedDB.open('recepcion-obra',1);r.onupgradeneeded=()=>r.result.createObjectStore('items',{keyPath:'id'});r.onsuccess=()=>{this.d=r.result;ok()};r.onerror=()=>ko(r.error)})},
-  tx(m,f){return new Promise((ok,ko)=>{const t=this.d.transaction('items',m);const q=f(t.objectStore('items'));t.oncomplete=()=>ok(q&&q.result);t.onerror=()=>ko(t.error)})},
-  all(){return this.tx('readonly',s=>s.getAll())},put(i){return this.tx('readwrite',s=>s.put(i))},del(id){return this.tx('readwrite',s=>s.delete(id))}};
+  open(){return new Promise((ok,ko)=>{const r=indexedDB.open('recepcion-obra',2);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('items'))d.createObjectStore('items',{keyPath:'id'});if(!d.objectStoreNames.contains('pedidos'))d.createObjectStore('pedidos',{keyPath:'id'})};r.onsuccess=()=>{this.d=r.result;ok()};r.onerror=()=>ko(r.error)})},
+  tx(m,f,st='items'){return new Promise((ok,ko)=>{const t=this.d.transaction(st,m);const q=f(t.objectStore(st));t.oncomplete=()=>ok(q&&q.result);t.onerror=()=>ko(t.error)})},
+  all(st){return this.tx('readonly',s=>s.getAll(),st)},put(i,st){return this.tx('readwrite',s=>s.put(i),st)},del(id,st){return this.tx('readwrite',s=>s.delete(id),st)}};
 const put=i=>IDB.put(JSON.parse(JSON.stringify(i))).catch(()=>msg('No se pudo guardar en el teléfono.'));
 $('#obra').value=LS.get('rm_obra','');$('#obra').addEventListener('input',()=>LS.set('rm_obra',$('#obra').value));
 $('#fecha').value=hoy();
@@ -163,7 +204,7 @@ const filled=()=>day().filter(i=>(i.material||'').trim());
 const src=f=>f.data||('/_blob/'+f.id);
 const byId=id=>items.find(i=>i.id===id);
 
-function mats(){dl.innerHTML=[...new Set(items.map(i=>i.material).filter(Boolean))].map(x=>`<option value="${esc(x)}">`).join('');dp.innerHTML=[...new Set(items.map(i=>(i.prov||'').trim()).filter(Boolean))].map(x=>`<option value="${esc(x)}">`).join('')}
+function mats(){dl.innerHTML=[...new Set(items.concat(...(typeof peds!=='undefined'?peds.map(p=>p.items):[])).map(i=>i.material).filter(Boolean))].map(x=>`<option value="${esc(x)}">`).join('');dp.innerHTML=[...new Set(items.concat(...(typeof peds!=='undefined'?peds.map(p=>p.items):[])).map(i=>(i.prov||'').trim()).filter(Boolean))].map(x=>`<option value="${esc(x)}">`).join('')}
 function thumbs(i){return (i.fotos||[]).map((f,k)=>`<div class="th"><img src="${esc(src(f))}" alt="Foto ${k+1}" data-v="1"><button type="button" class="x" data-f="${k}" aria-label="Quitar foto">✕</button><button type="button" class="mk" data-f="${k}">Marcar</button></div>`).join('')}
 function rowHTML(i,n){
   return `<div class="r ${i.estado==='malo'?'malo':'bueno'}" data-id="${esc(i.id)}">
@@ -199,7 +240,7 @@ function addRow(m='',u='u'){
   el.scrollIntoView({block:'center',behavior:'smooth'});
   el.querySelector(m?'[data-k=cant]':(i.prov?'[data-k=material]':'[data-k=prov]')).focus({preventScroll:true});
 }
-$('#add').addEventListener('click',()=>addRow());
+$('#add').addEventListener('click',()=>{if(V==='rec')addRow();else if(V==='ped')addP();else{newPed();go('ped')}});
 $('#fecha').addEventListener('change',renderList);
 $('#dlist').addEventListener('click',e=>{const b=e.target.closest('button');if(b){$('#fecha').value=b.dataset.d;renderList();window.scrollTo({top:0,behavior:'smooth'})}});
 
@@ -211,20 +252,21 @@ L$.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const k=e.target.dat
   if(k==='prov'){e.preventDefault();r.querySelector('[data-k=material]').focus()}
   else if(k==='material'){e.preventDefault();r.querySelector('[data-k=cant]').focus()}
   else if(k==='cant'){e.preventDefault();const nx=r.nextElementSibling;nx&&nx.classList.contains('r')?nx.querySelector('[data-k=material]').focus():addRow()}});
-let lastDel=null,tT=0;
+let lastDel=null,tT=0,undoFn=null;
+const toast=(t,fn)=>{undoFn=fn;$('#tTxt').textContent=t;$('#toast').hidden=false;clearTimeout(tT);tT=setTimeout(()=>{$('#toast').hidden=true},6000)};
 L$.addEventListener('click',e=>{
   const r=e.target.closest('.r');if(!r)return;const i=byId(r.dataset.id);if(!i)return;
   if(e.target.matches('img[data-v]')){$('#vImg').src=e.target.src;$('#vw').hidden=false;return}
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.e){if(i.estado===b.dataset.e)return;i.estado=b.dataset.e;if(i.estado==='malo'&&!num(i.dev))i.dev=i.cant;touch(i);redrawRow(i);
     if(i.estado==='malo')document.querySelector(`.r[data-id="${CSS.escape(i.id)}"] [data-k=obs]`).focus();return}
-  if(b.classList.contains('del')){const idx=items.indexOf(i);items.splice(idx,1);IDB.del(i.id).catch(()=>{});lastDel={i,idx};renderList();
-    $('#tTxt').textContent='Se quitó «'+(i.material||'fila vacía')+'»';$('#toast').hidden=false;clearTimeout(tT);tT=setTimeout(()=>{$('#toast').hidden=true},6000);return}
+  if(b.classList.contains('del')){const idx=items.indexOf(i);items.splice(idx,1);IDB.del(i.id).catch(()=>{});renderList();
+    toast('Se quitó «'+(i.material||'fila vacía')+'»',()=>{items.splice(Math.min(idx,items.length),0,i);put(i);renderList()});return}
   if(b.classList.contains('cam')){camRow=i.id;$('#camIn').click();return}
   if(b.classList.contains('x')){i.fotos.splice(+b.dataset.f,1);touch(i);redrawRow(i);return}
   if(b.classList.contains('mk'))openEd(i.id,+b.dataset.f);
 });
-$('#tUndo').addEventListener('click',()=>{if(!lastDel)return;const {i,idx}=lastDel;items.splice(Math.min(idx,items.length),0,i);put(i);renderList();$('#toast').hidden=true;lastDel=null});
+$('#tUndo').addEventListener('click',()=>{if(undoFn)undoFn();undoFn=null;$('#toast').hidden=true});
 $('#vX').addEventListener('click',()=>{$('#vw').hidden=true});
 
 /* fotos */
@@ -260,6 +302,7 @@ async function save(name,blob){
   try{$('#share').hidden=!(navigator.canShare&&navigator.canShare({files:[lastFile]}))}catch(e){}
 }
 $('#xls').addEventListener('click',async()=>{
+  if(V==='ped')return xlsPed();
   const L=filled();if(!L.length){msg('No hay materiales en esta fecha.');return}msg('Preparando Excel…');
   try{await lib(XL,'ExcelJS');
     const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('Recepción');
@@ -287,6 +330,7 @@ $('#xls').addEventListener('click',async()=>{
   }catch(e){msg('No se pudo generar el Excel: '+(e.message||'error'))}
 });
 $('#pdf').addEventListener('click',async()=>{
+  if(V==='ped')return pdfPed();
   const L=filled();if(!L.length){msg('No hay materiales en esta fecha.');return}msg('Preparando PDF…');
   try{await lib(PD,'jspdf');
     const doc=new jspdf.jsPDF({unit:'mm',format:'a4'}),W=210,M=12;let y;
@@ -321,9 +365,110 @@ $('#pdf').addEventListener('click',async()=>{
   }catch(e){msg('No se pudo generar el PDF: '+(e.message||'error'))}
 });
 
+/* ===== pedidos ===== */
+let peds=[],curP=null,V='rec';
+const savePed=p=>IDB.put(JSON.parse(JSON.stringify(p)),'pedidos').catch(()=>msg('No se pudo guardar el pedido.'));
+const TIT={rec:'Recepción de material',ped:'Pedido de material',his:'Pedidos guardados'};
+function go(v){V=v;document.body.dataset.v=v;LS.set('rm_view',v);$('#ttl').textContent=TIT[v];
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  $('#add').textContent=v==='his'?'+ Nuevo pedido':'+ Agregar';$('#xls').hidden=$('#pdf').hidden=v==='his';
+  $('.bar .wrap').style.gridTemplateColumns=v==='his'?'1fr':'';msg('');$('#share').hidden=true;
+  if(v==='ped'){if(!curP)newPed(true);renderPed()}if(v==='his')renderHis();if(v==='rec')renderList();window.scrollTo(0,0)}
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(b.dataset.v)});
+function newPed(quiet){const n=peds.reduce((m,p)=>Math.max(m,p.num||0),0)+1;
+  curP={id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),num:n,fecha:hoy(),ts:Date.now(),obra:$('#obra').value.trim(),items:[]};
+  peds.push(curP);savePed(curP);LS.set('rm_ped',curP.id);if(!quiet)renderPed()}
+$('#pNew').addEventListener('click',()=>{newPed();msg('Pedido N° '+curP.num+' creado. El anterior quedó en «Pedidos».')});
+$('#pfecha').addEventListener('change',()=>{if(curP){curP.fecha=$('#pfecha').value||hoy();savePed(curP)}});
+function rowP(i,n){
+  return `<div class="r p ${i.ok?'ok':''}" data-id="${esc(i.id)}">
+  <div class="r0"><span>Proveedor</span><input data-k="prov" list="provs" placeholder="Nombre del proveedor" value="${esc(i.prov)}" enterkeyhint="next"></div>
+  <div class="r1"><span class="n">${n}</span><input data-k="material" list="mats" placeholder="Material" value="${esc(i.material)}" enterkeyhint="next"><button type="button" class="del" aria-label="Quitar material">×</button></div>
+  <div class="r2"><input data-k="cant" type="text" inputmode="decimal" placeholder="Cant." value="${i.cant===''||i.cant==null?'':esc(i.cant)}" enterkeyhint="next"><select data-k="und" aria-label="Unidad">${undOpts(i.und)}</select>
+  <button type="button" class="chk">${i.ok?'✓ Pedido':'Marcar pedido'}</button></div>
+  </div>`;
+}
+const pFilled=()=>curP?curP.items.filter(i=>(i.material||'').trim()):[];
+function pStats(){const L=pFilled();$('#pN').textContent=L.length;$('#pS').textContent=L.filter(i=>i.ok).length;$('#pP').textContent=L.filter(i=>!i.ok).length}
+function renderPed(){if(!curP)return;
+  $('#pTit').textContent='Pedido N° '+curP.num;$('#pfecha').value=curP.fecha;
+  $('#plist').innerHTML=curP.items.length?curP.items.map((i,k)=>rowP(i,k+1)).join(''):`<div class="empty">Pedido vacío.<br>Toque «+ Agregar» y escriba los materiales que necesita pedir.</div>`;pStats()}
+function addP(){if(!curP)newPed(true);const last=curP.items.slice(-1)[0];
+  const i={id:'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),prov:last?(last.prov||''):'',material:'',cant:'',und:'u',ok:false};
+  curP.items.push(i);savePed(curP);
+  if(curP.items.length===1)renderPed();else{$('#plist').insertAdjacentHTML('beforeend',rowP(i,curP.items.length));pStats()}
+  const el=document.querySelector(`#plist .r[data-id="${CSS.escape(i.id)}"]`);el.scrollIntoView({block:'center',behavior:'smooth'});
+  el.querySelector(i.prov?'[data-k=material]':'[data-k=prov]').focus({preventScroll:true})}
+const P$=$('#plist');const pById=id=>curP&&curP.items.find(i=>i.id===id);
+P$.addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;const i=pById(e.target.closest('.r').dataset.id);if(!i)return;
+  i[k]=k==='cant'?e.target.value.replace(',','.'):e.target.value;savePed(curP);pStats()});
+P$.addEventListener('change',e=>{const k=e.target.dataset.k;if(k==='und'){const i=pById(e.target.closest('.r').dataset.id);i.und=e.target.value;savePed(curP)}if(k==='material'||k==='prov')mats()});
+P$.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const k=e.target.dataset.k;const r=e.target.closest('.r');
+  if(k==='prov'){e.preventDefault();r.querySelector('[data-k=material]').focus()}
+  else if(k==='material'){e.preventDefault();r.querySelector('[data-k=cant]').focus()}
+  else if(k==='cant'){e.preventDefault();const nx=r.nextElementSibling;nx&&nx.classList.contains('r')?nx.querySelector('[data-k=material]').focus():addP()}});
+P$.addEventListener('click',e=>{const r=e.target.closest('.r');if(!r)return;const i=pById(r.dataset.id);if(!i)return;const b=e.target.closest('button');if(!b)return;
+  if(b.classList.contains('chk')){i.ok=!i.ok;savePed(curP);r.classList.toggle('ok',i.ok);b.textContent=i.ok?'✓ Pedido':'Marcar pedido';pStats();return}
+  if(b.classList.contains('del')){const p=curP,idx=p.items.indexOf(i);p.items.splice(idx,1);savePed(p);renderPed();
+    toast('Se quitó «'+(i.material||'fila vacía')+'»',()=>{p.items.splice(Math.min(idx,p.items.length),0,i);savePed(p);if(curP===p)renderPed()})}});
+function renderHis(){
+  const L=peds.slice().sort((a,b)=>b.ts-a.ts);
+  $('#hlist').innerHTML=L.length?L.map(p=>{const it=p.items.filter(i=>(i.material||'').trim()),ok=it.filter(i=>i.ok).length,pv=[...new Set(it.map(i=>(i.prov||'').trim()).filter(Boolean))];
+    return `<div class="hc ${curP&&p.id===curP.id?'cur':''}" data-id="${esc(p.id)}"><h3>Pedido N° ${esc(p.num)}</h3>
+    <p class="hm">${esc(fmt(p.fecha))}${p.obra?' · '+esc(p.obra):''}${pv.length?' · '+esc(pv.join(', ')):''}</p>
+    <p class="hs">${it.length} materiales · <b style="color:var(--ok)">${ok} pedidos</b> · <b style="color:var(--acc)">${it.length-ok} pendientes</b></p>
+    <div class="prog"><i style="width:${it.length?Math.round(ok/it.length*100):0}%"></i></div>
+    <p class="hm">${esc(it.slice(0,4).map(i=>i.material).join(', '))}${it.length>4?'…':''}</p>
+    <div class="ha"><button type="button" class="op">Abrir y modificar</button><button type="button" class="dl">Borrar</button></div></div>`}).join('')
+  :`<div class="empty">Aún no hay pedidos guardados.<br>Toque «+ Nuevo pedido» para empezar uno.</div>`}
+$('#hlist').addEventListener('click',e=>{const c=e.target.closest('.hc');const b=e.target.closest('button');if(!c||!b)return;const p=peds.find(x=>x.id===c.dataset.id);if(!p)return;
+  if(b.classList.contains('op')){curP=p;LS.set('rm_ped',p.id);go('ped');return}
+  if(b.classList.contains('dl')){if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='¿Borrar? Toque otra vez';setTimeout(()=>{b.classList.remove('sure');b.textContent='Borrar'},4000);return}
+    peds=peds.filter(x=>x!==p);IDB.del(p.id,'pedidos').catch(()=>{});if(curP===p){curP=null;LS.set('rm_ped','')}renderHis();
+    toast('Se borró el pedido N° '+p.num,()=>{peds.push(p);savePed(p);renderHis()})}});
+async function xlsPed(){
+  const L=pFilled();if(!L.length){msg('El pedido no tiene materiales.');return}msg('Preparando Excel…');
+  try{await lib(XL,'ExcelJS');
+    const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('Pedido');
+    ws.columns=[5,26,34,11,10,14].map(w=>({width:w}));
+    ws.mergeCells('A1:F1');ws.getCell('A1').value='PEDIDO DE MATERIAL N° '+curP.num;ws.getCell('A1').font={bold:true,size:14};
+    ws.getCell('A2').value='Obra: '+($('#obra').value||'');ws.getCell('A3').value='Fecha: '+fmt(curP.fecha);
+    const hd=['N°','Proveedor','Material','Cantidad','Unidad','Estado'];
+    const h=ws.getRow(5);h.values=hd;h.font={bold:true,color:{argb:'FFFFFFFF'}};hd.forEach((_,c)=>{h.getCell(c+1).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF1E2A30'}}});
+    let r=6;for(const [n,i] of L.entries()){const row=ws.getRow(r);row.values=[n+1,i.prov||'',i.material,num(i.cant),i.und,i.ok?'✓ Pedido':'Pendiente'];
+      row.getCell(6).font={bold:true,color:{argb:i.ok?'FF1D7A4B':'FFB24C05'}};row.alignment={vertical:'top',wrapText:true};r++}
+    ws.views=[{state:'frozen',ySplit:5}];r+=2;
+    ws.getCell('B'+r).value='______________________';ws.getCell('E'+r).value='______________________';ws.getCell('B'+(r+1)).value='Solicita';ws.getCell('E'+(r+1)).value='Autoriza';
+    await save('Pedido_material_'+curP.num+'_'+curP.fecha+'.xlsx',new Blob([await wb.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+  }catch(e){msg('No se pudo generar el Excel: '+(e.message||'error'))}}
+async function pdfPed(){
+  const L=pFilled();if(!L.length){msg('El pedido no tiene materiales.');return}msg('Preparando PDF…');
+  try{await lib(PD,'jspdf');
+    const doc=new jspdf.jsPDF({unit:'mm',format:'a4'}),W=210,M=12;let y;
+    const head=()=>{doc.setFillColor(30,42,48);doc.rect(M,y,W-2*M,8,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(9);
+      doc.text('N°',M+2,y+5.5);doc.text('Material',M+10,y+5.5);doc.text('Cantidad',M+126,y+5.5,{align:'right'});doc.text('Unidad',M+130,y+5.5);doc.text('Estado',M+156,y+5.5);y+=8;doc.setTextColor(20)};
+    const need=h=>{if(y+h>282){doc.addPage();y=14;head()}};
+    doc.setFillColor(30,42,48);doc.rect(0,0,W,26,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(16);
+    doc.text('PEDIDO DE MATERIAL N° '+curP.num,M,12);doc.setFont('helvetica','normal');doc.setFontSize(10);
+    doc.text('Obra: '+($('#obra').value||'—'),M,19);doc.text('Fecha: '+fmt(curP.fecha),W-M,12,{align:'right'});
+    const ok=L.filter(i=>i.ok).length;doc.text(L.length+' materiales · '+ok+' pedidos · '+(L.length-ok)+' pendientes',W-M,19,{align:'right'});
+    y=32;head();
+    for(const [n,i] of L.entries()){
+      const mt=doc.splitTextToSize(i.material,108),pv=(i.prov||'').trim(),rh=Math.max(8,mt.length*4.5+3.5+(pv?5:0));need(rh+2);
+      doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(20);doc.text(String(n+1),M+2,y+5.5);doc.text(mt,M+10,y+5.5);
+      if(pv){doc.setFontSize(8.5);doc.setTextColor(110);doc.text('Proveedor: '+pv,M+10,y+5.5+mt.length*4.5);doc.setFontSize(10);doc.setTextColor(20)}
+      doc.text(String(num(i.cant)),M+126,y+5.5,{align:'right'});doc.text(i.und||'',M+130,y+5.5);
+      doc.setFont('helvetica','bold');doc.setTextColor(i.ok?29:178,i.ok?122:76,i.ok?75:5);doc.text(i.ok?'Pedido':'Pendiente',M+156,y+5.5);doc.setTextColor(20);
+      y+=rh;doc.setDrawColor(210);doc.setLineWidth(.2);doc.line(M,y,W-M,y)}
+    need(30);y+=22;doc.setDrawColor(60);doc.setLineWidth(.3);doc.line(M,y,M+70,y);doc.line(W-M-70,y,W-M,y);
+    doc.setFontSize(9);doc.setTextColor(60);doc.setFont('helvetica','normal');doc.text('Solicita',M,y+5);doc.text('Autoriza',W-M-70,y+5);
+    const pc=doc.getNumberOfPages();for(let p=1;p<=pc;p++){doc.setPage(p);doc.setFontSize(8);doc.setTextColor(130);doc.text('Página '+p+' de '+pc,W-M,292,{align:'right'})}
+    await save('Pedido_material_'+curP.num+'_'+curP.fecha+'.pdf',doc.output('blob'));
+  }catch(e){msg('No se pudo generar el PDF: '+(e.message||'error'))}}
+
 $('#share').addEventListener('click',()=>{if(lastFile)navigator.share({files:[lastFile],title:lastFile.name}).catch(()=>{})});
 mats();renderList();
-IDB.open().then(()=>IDB.all()).then(a=>{items=(a||[]).map(i=>({...i,fotos:i.fotos||[]}));mats();renderList()}).catch(()=>msg('Este navegador no permite guardar datos; use Chrome.'));
+IDB.open().then(()=>Promise.all([IDB.all('items'),IDB.all('pedidos')])).then(([a,b])=>{items=(a||[]).map(i=>({...i,fotos:i.fotos||[]}));peds=(b||[]).map(p=>({...p,items:p.items||[]}));curP=peds.find(p=>p.id===LS.get('rm_ped',''))||peds.slice().sort((x,y)=>y.ts-x.ts)[0]||null;mats();go(LS.get('rm_view','rec'))}).catch(()=>msg('Este navegador no permite guardar datos; use Chrome.'));
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
