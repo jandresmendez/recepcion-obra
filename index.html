@@ -73,8 +73,15 @@ body:not([data-v=rec]) #v-rec,body:not([data-v=ped]) #v-ped,body:not([data-v=his
 .pm{flex:1;font-size:17px}.pc{font:700 20px/1 "Barlow Condensed",sans-serif;white-space:nowrap}.pc small{font:500 13px Barlow,sans-serif;color:var(--mut)}
 .r0 .pv{font-weight:600}
 .pa{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
-.pa button{min-height:52px;font-size:16px}.pa .rk{background:var(--ok);border-color:var(--ok);color:#fff}.pa .rx{background:var(--card);border-color:var(--bad);color:var(--bad)}
+.pa button{min-height:52px;font-size:16px}
+.r.q .pa .qk{border-color:var(--ok);color:var(--ok)}.r.q .pa .qx{border-color:var(--bad);color:var(--bad)}
+.r.q.bueno .pa .qk{background:var(--ok);color:#fff}.r.q.malo .pa .qx{background:var(--bad);color:#fff}.pa .rk{background:var(--ok);border-color:var(--ok);color:#fff}.pa .rx{background:var(--card);border-color:var(--bad);color:var(--bad)}
 .pnote{margin:6px 0 0 30px;font-size:13px;color:var(--mut)}
+.r.q .pa .rk{background:var(--card);border-color:var(--ok);color:var(--ok)}.r.q .pa .rx{background:var(--card);border-color:var(--bad);color:var(--bad)}
+.r.q.bueno{border-color:var(--ok);background:var(--okBg)}.r.q.bueno .pa .rk{background:var(--ok);color:#fff}
+.r.q.malo{border-color:var(--bad);background:var(--badBg)}.r.q.malo .pa .rx{background:var(--bad);color:#fff}
+.r.q .qo{margin-top:8px;min-height:44px}
+.r.q .ph{margin-top:8px}
 .fromp summary{min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;font-weight:600;font-size:17px}
 .fromp summary b{font-size:14px;color:var(--acc);font-weight:600}
 .rpq{margin:2px 0 6px;font-size:14px;color:var(--mut)}
@@ -248,6 +255,15 @@ function rowHTML(i,n){
   <div class="ph"><button type="button" class="cam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Tomar foto</button>${thumbs(i)}</div></div>`:''}
   </div>`;
 }
+function qRow(pi,n){const r=pi.rec&&items.find(x=>x.id===pi.recId);const st=r?(r.estado==='malo'?'malo':'bueno'):'';
+  return `<div class="r q ${st}" data-pi="${esc(pi.id)}"${r?` data-id="${esc(r.id)}"`:''}>
+  <div class="r0"><span>Proveedor</span><b class="pv">${esc(pi.prov||'—')}</b></div>
+  <div class="r1"><span class="n">${n}</span><b class="pm">${esc(pi.material)}</b><span class="pc">${esc(pi.cant)} <small>${esc(pi.und)}</small></span></div>
+  ${pi.nota?`<p class="pnote">Nota del pedido: ${esc(pi.nota)}</p>`:''}
+  <div class="pa"><button type="button" class="qk">${st==='bueno'?'✓ Recibido':'✓ Recibido'}</button><button type="button" class="qx">✕ Mal estado</button></div>
+  <input class="qo" placeholder="${st==='malo'?'Observación: ¿qué está mal?':'Observación (opcional)'}" value="${esc(pi.recObs)}">
+  ${st==='malo'?`<div class="ph"><button type="button" class="cam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Tomar foto</button>${thumbs(r)}</div>`:''}
+  </div>`}
 function pendRow(pi,n){return `<div class="r pend" data-pi="${esc(pi.id)}">
   <div class="r0"><span>Proveedor</span><b class="pv">${esc(pi.prov||'—')}</b></div>
   <div class="r1"><span class="n">${n}</span><b class="pm">${esc(pi.material)}</b><span class="pc">${esc(pi.cant)} <small>${esc(pi.und)}</small></span></div>
@@ -258,7 +274,7 @@ function renderList(){
   const p=peds.find(x=>x.id===rpCur);
   if(!p){$('#list').innerHTML=`<div class="empty">Aún no hay pedidos.<br>Cree uno en la pestaña «Pedido» y luego vuelva aquí para recibirlo.</div>`;stats();return}
   const it=p.items.filter(i=>(i.material||'').trim());
-  $('#list').innerHTML=it.length?it.map((pi,k)=>{const r=pi.rec&&items.find(x=>x.id===pi.recId);return r?rowHTML(r,k+1):pendRow(pi,k+1)}).join(''):`<div class="empty">Este pedido no tiene materiales.</div>`;
+  $('#list').innerHTML=it.length?it.map((pi,k)=>{const r=pi.rec&&items.find(x=>x.id===pi.recId);return qRow(pi,k+1)}).join(''):`<div class="empty">Este pedido no tiene materiales.</div>`;
   stats();
 }
 function stats(){const L=filled();$('#sN').textContent=L.length;$('#sB').textContent=L.filter(i=>i.estado!=='malo').length;$('#sM').textContent=L.filter(i=>i.estado==='malo').length}
@@ -268,7 +284,7 @@ function renderDays(){
   $('#dlist').innerHTML=ds.map(d=>`<button type="button" data-d="${esc(d)}" class="${d===F()?'on':''}">${esc(fmt(d))} · ${c[d]}</button>`).join('');
 }
 function renumber(){document.querySelectorAll('#list .n').forEach((s,k)=>s.textContent=k+1)}
-function redrawRow(i){const el=document.querySelector(`.r[data-id="${CSS.escape(i.id)}"]`);if(!el)return renderList();const n=el.querySelector('.n').textContent;el.outerHTML=rowHTML(i,n)}
+function redrawRow(i){if(V==='rec')return renderList();const el=document.querySelector(`.r[data-id="${CSS.escape(i.id)}"]`);if(!el)return renderList();const n=el.querySelector('.n').textContent;el.outerHTML=rowHTML(i,n)}
 
 function touch(i){i.obra=$('#obra').value.trim();put(i);stats()}
 function addRow(m='',u='u'){
@@ -285,7 +301,9 @@ $('#fecha').addEventListener('change',renderList);
 $('#dlist').addEventListener('click',e=>{const b=e.target.closest('button');if(b){$('#fecha').value=b.dataset.d;renderList();window.scrollTo({top:0,behavior:'smooth'})}});
 
 const L$=$('#list');
-L$.addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;const i=byId(e.target.closest('.r').dataset.id);if(!i)return;
+L$.addEventListener('input',e=>{if(e.target.classList.contains('qo')){const p=peds.find(x=>x.id===rpCur);const pi=p&&p.items.find(x=>x.id===e.target.closest('.r').dataset.pi);if(!pi)return;
+  pi.recObs=e.target.value;savePed(p);const r=pi.rec&&items.find(x=>x.id===pi.recId);if(r){if(r.estado==='malo'){r.obs=pi.recObs;r.nota=''}else{r.nota=pi.recObs;r.obs=''}put(r)}return}
+  const k=e.target.dataset.k;if(!k)return;const i=byId(e.target.closest('.r').dataset.id);if(!i)return;
   i[k]=k==='cant'||k==='dev'?e.target.value.replace(',','.'):e.target.value;touch(i)});
 L$.addEventListener('change',e=>{if(e.target.dataset.k==='und'){const i=byId(e.target.closest('.r').dataset.id);i.und=e.target.value;touch(i)}if(e.target.dataset.k==='material'||e.target.dataset.k==='prov')mats()});
 L$.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const k=e.target.dataset.k;const r=e.target.closest('.r');
@@ -295,7 +313,8 @@ L$.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const k=e.target.dat
 let lastDel=null,tT=0,undoFn=null;
 const toast=(t,fn)=>{undoFn=fn;$('#tTxt').textContent=t;$('#toast').hidden=false;clearTimeout(tT);tT=setTimeout(()=>{$('#toast').hidden=true},6000)};
 L$.addEventListener('click',e=>{
-  const pr=e.target.closest('.r.pend');if(pr){const b=e.target.closest('.rk,.rx');if(!b)return;const p=peds.find(x=>x.id===rpCur);const pi=p&&p.items.find(x=>x.id===pr.dataset.pi);if(pi)linkRec(p,pi,b.classList.contains('rx'));return}
+  const qr=e.target.closest('.r.q');if(qr){const b=e.target.closest('.qk,.qx');if(b){const p=peds.find(x=>x.id===rpCur);const pi=p&&p.items.find(x=>x.id===qr.dataset.pi);if(!pi)return;const mal=b.classList.contains('qx');
+    if(pi.rec&&!!pi.recMal===mal)unlinkP(p,pi);else linkRec(p,pi,mal);return}}
   const r=e.target.closest('.r');if(!r)return;const i=byId(r.dataset.id);if(!i)return;
   if(e.target.matches('img[data-v]')){$('#vImg').src=e.target.src;$('#vw').hidden=false;return}
   const b=e.target.closest('button');if(!b)return;
@@ -525,11 +544,11 @@ function renderFromP(){
 $('#rpSel').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;LS.set('rm_rped',b.dataset.p);renderList();msg('')});
 function linkRec(p,i,mal){let r=items.find(x=>x.id===i.recId);
   if(!r){r={id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),fecha:F(),ts:Date.now(),prov:i.prov||'',material:i.material,cant:i.cant,und:i.und,estado:mal?'malo':'bueno',dev:mal?i.cant:0,obs:mal?(i.recObs||''):'',nota:mal?'':(i.recObs||''),fotos:[],pedNum:p.num,pedId:p.id,pedCant:i.cant,obra:$('#obra').value.trim()};items.push(r)}
-  else{r.estado=mal?'malo':'bueno';r.dev=mal?(num(r.dev)?r.dev:r.cant):0;if(mal)r.obs=r.obs||i.recObs||'';else r.nota=r.nota||i.recObs||''}
+  else{r.estado=mal?'malo':'bueno';r.dev=mal?r.cant:0;if(mal){r.obs=i.recObs||'';r.nota=''}else{r.nota=i.recObs||'';r.obs=''}}
   put(r);i.rec=true;i.recMal=mal;i.recId=r.id;savePed(p);mats();renderList();
-  msg(mal?'«'+i.material+'» en mal estado: escriba el motivo y tome la foto.':'«'+i.material+'» recibido.');
-  const el=document.querySelector(`#list .r[data-id="${CSS.escape(r.id)}"] [data-k=${mal?'obs':'cant'}]`);if(el){el.scrollIntoView({block:'center'});if(mal)el.focus()}}
-function unlinkP(p,i){const r=items.find(x=>x.id===i.recId);if(r){items.splice(items.indexOf(r),1);IDB.del(r.id).catch(()=>{})}i.rec=false;i.recMal=false;i.recId='';savePed(p);renderList();msg('Se quitó «'+i.material+'» de la recepción.')}
+  msg(mal?'«'+i.material+'» en mal estado: escriba la observación y tome la foto.':'«'+i.material+'» recibido.');
+  if(mal){const el=document.querySelector(`#list .r[data-pi="${CSS.escape(i.id)}"] .qo`);if(el)el.focus()}}
+function unlinkP(p,i){const r=items.find(x=>x.id===i.recId);if(r){items.splice(items.indexOf(r),1);IDB.del(r.id).catch(()=>{})}i.rec=false;i.recMal=false;i.recId='';savePed(p);renderList();msg('«'+i.material+'» quedó pendiente.')}
 const rpItem=el=>{const p=peds.find(x=>x.id===rpCur);const i=p&&p.items.find(x=>x.id===el.closest('.pi').dataset.id);return [p,i]};
 
 
