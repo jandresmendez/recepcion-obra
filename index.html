@@ -36,6 +36,7 @@ input,select{min-height:46px;border:1px solid var(--line);border-radius:10px;pad
 .meta{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:10px;margin:12px 0}
 .meta label{font-size:13px;color:#b9c3c8;display:block}
 .meta input{background:#2a383f;border-color:#3c4d55;color:#fff}
+.meta .pv{grid-column:1/-1}
 .stats{display:flex;border-top:1px solid #34434a;margin:0 calc(-1*max(4vw,14px));padding:0 max(4vw,14px)}
 .stats div{flex:1;padding:9px 4px 11px;border-right:1px solid #34434a}.stats div:last-child{border:0}
 .stats b{font:700 28px/1 "Barlow Condensed",sans-serif;display:block}.stats span{font-size:13px;color:#b9c3c8}
@@ -48,6 +49,7 @@ input,select{min-height:46px;border:1px solid var(--line);border-radius:10px;pad
   <div class="meta">
     <div><label for="obra">Obra</label><input id="obra" placeholder="Nombre de la obra" autocomplete="off"></div>
     <div><label for="fecha">Fecha</label><input id="fecha" type="date"></div>
+    <div class="pv"><label for="prov">Proveedor</label><input id="prov" placeholder="Nombre del proveedor" autocomplete="off"></div>
   </div>
   <div class="stats">
     <div><b id="sN">0</b><span>materiales</span></div>
@@ -154,6 +156,9 @@ const put=i=>IDB.put(JSON.parse(JSON.stringify(i))).catch(()=>msg('No se pudo gu
 $('#obra').value=LS.get('rm_obra','');$('#obra').addEventListener('input',()=>LS.set('rm_obra',$('#obra').value));
 $('#fecha').value=hoy();
 const F=()=>$('#fecha').value||hoy();
+const PV=()=>$('#prov').value.trim();
+const loadProv=()=>{$('#prov').value=LS.get('rm_prov_'+F(),'')};loadProv();
+$('#prov').addEventListener('input',()=>{LS.set('rm_prov_'+F(),$('#prov').value);day().forEach(i=>{i.prov=PV();put(i)})});
 const day=()=>items.filter(i=>i.fecha===F()).sort((a,b)=>a.ts-b.ts);
 const filled=()=>day().filter(i=>(i.material||'').trim());
 const src=f=>f.data||('/_blob/'+f.id);
@@ -184,7 +189,7 @@ function renderDays(){
 function renumber(){document.querySelectorAll('#list .n').forEach((s,k)=>s.textContent=k+1)}
 function redrawRow(i){const el=document.querySelector(`.r[data-id="${CSS.escape(i.id)}"]`);if(!el)return renderList();const n=el.querySelector('.n').textContent;el.outerHTML=rowHTML(i,n)}
 
-function touch(i){i.obra=$('#obra').value.trim();put(i);stats()}
+function touch(i){i.obra=$('#obra').value.trim();i.prov=PV();put(i);stats()}
 function addRow(m='',u='u'){
   const i={id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),fecha:F(),ts:Date.now(),material:m,cant:'',und:u,estado:'bueno',dev:0,obs:'',fotos:[]};
   items.push(i);put(i);
@@ -194,8 +199,8 @@ function addRow(m='',u='u'){
   el.querySelector(m?'[data-k=cant]':'[data-k=material]').focus({preventScroll:true});
 }
 $('#add').addEventListener('click',()=>addRow());
-$('#fecha').addEventListener('change',renderList);
-$('#dlist').addEventListener('click',e=>{const b=e.target.closest('button');if(b){$('#fecha').value=b.dataset.d;renderList();window.scrollTo({top:0,behavior:'smooth'})}});
+$('#fecha').addEventListener('change',()=>{loadProv();renderList()});
+$('#dlist').addEventListener('click',e=>{const b=e.target.closest('button');if(b){$('#fecha').value=b.dataset.d;loadProv();renderList();window.scrollTo({top:0,behavior:'smooth'})}});
 
 const L$=$('#list');
 L$.addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;const i=byId(e.target.closest('.r').dataset.id);if(!i)return;
@@ -258,7 +263,7 @@ $('#xls').addEventListener('click',async()=>{
     const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('Recepción');
     ws.columns=[5,34,11,10,12,11,11,36,20,20,20].map(w=>({width:w}));
     ws.mergeCells('A1:H1');ws.getCell('A1').value='ACTA DE RECEPCIÓN DE MATERIAL';ws.getCell('A1').font={bold:true,size:14};
-    ws.getCell('A2').value='Obra: '+($('#obra').value||'');ws.getCell('A3').value='Fecha: '+fmt(F());
+    ws.getCell('A2').value='Obra: '+($('#obra').value||'');ws.getCell('A3').value='Fecha: '+fmt(F());ws.getCell('A4').value='Proveedor: '+PV();
     const hd=['N°','Material','Cant. recibida','Unidad','Estado','Cant. devuelta','Cant. aceptada','Motivo de devolución','Fotos'];
     const h=ws.getRow(5);h.values=hd;h.font={bold:true,color:{argb:'FFFFFFFF'}};h.alignment={wrapText:true,vertical:'middle'};
     hd.forEach((_,c)=>{h.getCell(c+1).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF1E2A30'}}});
@@ -275,7 +280,7 @@ $('#xls').addEventListener('click',async()=>{
     }
     ws.views=[{state:'frozen',ySplit:5}];
     r+=2;ws.getCell('B'+r).value='______________________';ws.getCell('H'+r).value='______________________';
-    ws.getCell('B'+(r+1)).value='Recibe';ws.getCell('H'+(r+1)).value='Entrega';
+    ws.getCell('B'+(r+1)).value='Recibe';ws.getCell('H'+(r+1)).value='Entrega (proveedor)'+(PV()?': '+PV():'');
     await save('Recepcion_material_'+F()+'.xlsx',new Blob([await wb.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
   }catch(e){msg('No se pudo generar el Excel: '+(e.message||'error'))}
 });
@@ -287,9 +292,9 @@ $('#pdf').addEventListener('click',async()=>{
     const head=()=>{doc.setFillColor(30,42,48);doc.rect(M,y,W-2*M,8,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(9);
       cols.forEach(([x,w,t],j)=>doc.text(t,j>1&&j!==3&&j!==4?x+w-2:x+2,y+5.5,{align:j>1&&j!==3&&j!==4?'right':'left'}));y+=8;doc.setTextColor(20)};
     const need=h=>{if(y+h>282){doc.addPage();y=14;head()}};
-    doc.setFillColor(30,42,48);doc.rect(0,0,W,26,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(16);
+    doc.setFillColor(30,42,48);doc.rect(0,0,W,28,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(16);
     doc.text('ACTA DE RECEPCIÓN DE MATERIAL',M,12);doc.setFont('helvetica','normal');doc.setFontSize(10);
-    doc.text('Obra: '+($('#obra').value||'—'),M,19);doc.text('Fecha: '+fmt(F()),W-M,12,{align:'right'});
+    doc.text('Obra: '+($('#obra').value||'—'),M,19);doc.text('Proveedor: '+(PV()||'—'),M,24.5);doc.text('Fecha: '+fmt(F()),W-M,12,{align:'right'});
     const nm=L.filter(i=>i.estado==='malo').length;doc.text(L.length+' materiales · '+(L.length-nm)+' buenos · '+nm+' con devolución',W-M,19,{align:'right'});
     y=32;head();
     for(const [n,i] of L.entries()){
@@ -308,7 +313,7 @@ $('#pdf').addEventListener('click',async()=>{
       y+=hf+(ob.length||hf?2:0);doc.setDrawColor(210);doc.setLineWidth(.2);doc.line(M,y,W-M,y);
     }
     need(30);y+=22;doc.setDrawColor(60);doc.setLineWidth(.3);doc.line(M,y,M+70,y);doc.line(W-M-70,y,W-M,y);
-    doc.setFontSize(9);doc.setTextColor(60);doc.text('Recibe',M,y+5);doc.text('Entrega',W-M-70,y+5);
+    doc.setFontSize(9);doc.setTextColor(60);doc.text('Recibe',M,y+5);doc.text('Entrega (proveedor)'+(PV()?': '+PV():''),W-M-70,y+5);
     const pc=doc.getNumberOfPages();for(let p=1;p<=pc;p++){doc.setPage(p);doc.setFontSize(8);doc.setTextColor(130);doc.text('Página '+p+' de '+pc,W-M,292,{align:'right'})}
     await save('Recepcion_material_'+F()+'.pdf',doc.output('blob'));
   }catch(e){msg('No se pudo generar el PDF: '+(e.message||'error'))}
