@@ -36,7 +36,6 @@ input,select{min-height:46px;border:1px solid var(--line);border-radius:10px;pad
 .meta{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:10px;margin:12px 0}
 .meta label{font-size:13px;color:#b9c3c8;display:block}
 .meta input{background:#2a383f;border-color:#3c4d55;color:#fff}
-.meta .pv{grid-column:1/-1}
 .stats{display:flex;border-top:1px solid #34434a;margin:0 calc(-1*max(4vw,14px));padding:0 max(4vw,14px)}
 .stats div{flex:1;padding:9px 4px 11px;border-right:1px solid #34434a}.stats div:last-child{border:0}
 .stats b{font:700 28px/1 "Barlow Condensed",sans-serif;display:block}.stats span{font-size:13px;color:#b9c3c8}
@@ -49,7 +48,6 @@ input,select{min-height:46px;border:1px solid var(--line);border-radius:10px;pad
   <div class="meta">
     <div><label for="obra">Obra</label><input id="obra" placeholder="Nombre de la obra" autocomplete="off"></div>
     <div><label for="fecha">Fecha</label><input id="fecha" type="date"></div>
-    <div class="pv"><label for="prov">Proveedor</label><input id="prov" placeholder="Nombre del proveedor" autocomplete="off"></div>
   </div>
   <div class="stats">
     <div><b id="sN">0</b><span>materiales</span></div>
@@ -64,6 +62,9 @@ input,select{min-height:46px;border:1px solid var(--line);border-radius:10px;pad
 #list{padding:14px max(4vw,14px) 0}
 .r{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px}
 .r.malo{border-color:var(--bad);background:var(--badBg)}
+.r0{display:flex;align-items:center;gap:8px;margin:0 52px 6px 30px}
+.r0 span{font-size:13px;font-weight:600;color:var(--mut);flex:none}
+.r0 input{min-height:40px;font-size:15px;padding:6px 10px;background:transparent;border-style:dashed}
 .r1{display:flex;gap:8px;align-items:center}
 .n{font:700 18px/1 "Barlow Condensed",sans-serif;color:var(--mut);width:22px;text-align:right;flex:none}
 .r1 input{flex:1;font-weight:600}
@@ -85,7 +86,7 @@ input,select{min-height:46px;border:1px solid var(--line);border-radius:10px;pad
 .th button{position:absolute;min-height:28px;height:28px;padding:0 7px;font-size:12px;border-radius:7px;background:rgba(0,0,0,.66);color:#fff;border:0}
 .th .x{top:3px;right:3px}.th .mk{bottom:3px;left:3px}
 .empty{text-align:center;padding:30px 16px;color:var(--mut);border:2px dashed var(--line);border-radius:14px;margin-top:6px}
-@media(max-width:370px){.r2,.r3{padding-left:0}.r2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.tg{grid-column:1/-1}}
+@media(max-width:370px){.r2,.r3{padding-left:0}.r0{margin-left:0;margin-right:0}.r2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.tg{grid-column:1/-1}}
 .days{padding:14px max(4vw,14px) 0;color:var(--mut);font-size:14px}
 .days summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
 .days div{display:flex;gap:8px;flex-wrap:wrap}.days button{min-height:40px;font-size:14px;font-weight:500}
@@ -145,6 +146,7 @@ const UNDS=['u','sacos','varillas','m³','m²','m','kg','qq','bloques','tablas',
 const QUICK=[['Cemento GU 50 kg','sacos'],['Varilla 8 mm','varillas'],['Varilla 10 mm','varillas'],['Varilla 12 mm','varillas'],['Bloque 15 cm','bloques'],['Ladrillo','u'],['Arena','m³'],['Ripio','m³'],['Madera / tabla de encofrado','tablas'],['Pingos / puntales','u'],['Llave de paso','u'],['Llave de agua (grifo)','u'],['Tubo PVC','u'],['Codo PVC','u'],['Alambre de amarre','kg'],['Clavos','kg'],['Malla electrosoldada','planchas'],['Cable eléctrico','rollos'],['Pintura','galones']];
 const undOpts=sel=>UNDS.concat(UNDS.includes(sel)||!sel?[]:[sel]).map(u=>`<option${u===sel?' selected':''}>${esc(u)}</option>`).join('');
 const dl=document.createElement('datalist');dl.id='mats';document.body.appendChild(dl);
+const dp=document.createElement('datalist');dp.id='provs';document.body.appendChild(dp);
 
 /* datos: se guardan primero en el teléfono */
 let items=[];
@@ -156,18 +158,16 @@ const put=i=>IDB.put(JSON.parse(JSON.stringify(i))).catch(()=>msg('No se pudo gu
 $('#obra').value=LS.get('rm_obra','');$('#obra').addEventListener('input',()=>LS.set('rm_obra',$('#obra').value));
 $('#fecha').value=hoy();
 const F=()=>$('#fecha').value||hoy();
-const PV=()=>$('#prov').value.trim();
-const loadProv=()=>{$('#prov').value=LS.get('rm_prov_'+F(),'')};loadProv();
-$('#prov').addEventListener('input',()=>{LS.set('rm_prov_'+F(),$('#prov').value);day().forEach(i=>{i.prov=PV();put(i)})});
 const day=()=>items.filter(i=>i.fecha===F()).sort((a,b)=>a.ts-b.ts);
 const filled=()=>day().filter(i=>(i.material||'').trim());
 const src=f=>f.data||('/_blob/'+f.id);
 const byId=id=>items.find(i=>i.id===id);
 
-function mats(){dl.innerHTML=[...new Set(items.map(i=>i.material).filter(Boolean))].map(x=>`<option value="${esc(x)}">`).join('')}
+function mats(){dl.innerHTML=[...new Set(items.map(i=>i.material).filter(Boolean))].map(x=>`<option value="${esc(x)}">`).join('');dp.innerHTML=[...new Set(items.map(i=>(i.prov||'').trim()).filter(Boolean))].map(x=>`<option value="${esc(x)}">`).join('')}
 function thumbs(i){return (i.fotos||[]).map((f,k)=>`<div class="th"><img src="${esc(src(f))}" alt="Foto ${k+1}" data-v="1"><button type="button" class="x" data-f="${k}" aria-label="Quitar foto">✕</button><button type="button" class="mk" data-f="${k}">Marcar</button></div>`).join('')}
 function rowHTML(i,n){
   return `<div class="r ${i.estado==='malo'?'malo':'bueno'}" data-id="${esc(i.id)}">
+  <div class="r0"><span>Proveedor</span><input data-k="prov" list="provs" placeholder="Nombre del proveedor" value="${esc(i.prov)}" enterkeyhint="next"></div>
   <div class="r1"><span class="n">${n}</span><input data-k="material" list="mats" placeholder="Material" value="${esc(i.material)}" enterkeyhint="next"><button type="button" class="del" aria-label="Quitar material">×</button></div>
   <div class="r2"><input data-k="cant" type="text" inputmode="decimal" placeholder="Cant." value="${i.cant===''||i.cant==null?'':esc(i.cant)}" enterkeyhint="next"><select data-k="und" aria-label="Unidad">${undOpts(i.und)}</select>
   <div class="tg"><button type="button" data-e="bueno">Bueno</button><button type="button" data-e="malo">Malo</button></div></div>
@@ -189,25 +189,27 @@ function renderDays(){
 function renumber(){document.querySelectorAll('#list .n').forEach((s,k)=>s.textContent=k+1)}
 function redrawRow(i){const el=document.querySelector(`.r[data-id="${CSS.escape(i.id)}"]`);if(!el)return renderList();const n=el.querySelector('.n').textContent;el.outerHTML=rowHTML(i,n)}
 
-function touch(i){i.obra=$('#obra').value.trim();i.prov=PV();put(i);stats()}
+function touch(i){i.obra=$('#obra').value.trim();put(i);stats()}
 function addRow(m='',u='u'){
-  const i={id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),fecha:F(),ts:Date.now(),material:m,cant:'',und:u,estado:'bueno',dev:0,obs:'',fotos:[]};
+  const last=day().slice(-1)[0];
+  const i={prov:last?(last.prov||''):'',id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),fecha:F(),ts:Date.now(),material:m,cant:'',und:u,estado:'bueno',dev:0,obs:'',fotos:[]};
   items.push(i);put(i);
   if(day().length===1)renderList();else{$('#list').insertAdjacentHTML('beforeend',rowHTML(i,day().length));stats()}
   const el=document.querySelector(`.r[data-id="${CSS.escape(i.id)}"]`);
   el.scrollIntoView({block:'center',behavior:'smooth'});
-  el.querySelector(m?'[data-k=cant]':'[data-k=material]').focus({preventScroll:true});
+  el.querySelector(m?'[data-k=cant]':(i.prov?'[data-k=material]':'[data-k=prov]')).focus({preventScroll:true});
 }
 $('#add').addEventListener('click',()=>addRow());
-$('#fecha').addEventListener('change',()=>{loadProv();renderList()});
-$('#dlist').addEventListener('click',e=>{const b=e.target.closest('button');if(b){$('#fecha').value=b.dataset.d;loadProv();renderList();window.scrollTo({top:0,behavior:'smooth'})}});
+$('#fecha').addEventListener('change',renderList);
+$('#dlist').addEventListener('click',e=>{const b=e.target.closest('button');if(b){$('#fecha').value=b.dataset.d;renderList();window.scrollTo({top:0,behavior:'smooth'})}});
 
 const L$=$('#list');
 L$.addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;const i=byId(e.target.closest('.r').dataset.id);if(!i)return;
   i[k]=k==='cant'||k==='dev'?e.target.value.replace(',','.'):e.target.value;touch(i)});
-L$.addEventListener('change',e=>{if(e.target.dataset.k==='und'){const i=byId(e.target.closest('.r').dataset.id);i.und=e.target.value;touch(i)}if(e.target.dataset.k==='material')mats()});
+L$.addEventListener('change',e=>{if(e.target.dataset.k==='und'){const i=byId(e.target.closest('.r').dataset.id);i.und=e.target.value;touch(i)}if(e.target.dataset.k==='material'||e.target.dataset.k==='prov')mats()});
 L$.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const k=e.target.dataset.k;const r=e.target.closest('.r');
-  if(k==='material'){e.preventDefault();r.querySelector('[data-k=cant]').focus()}
+  if(k==='prov'){e.preventDefault();r.querySelector('[data-k=material]').focus()}
+  else if(k==='material'){e.preventDefault();r.querySelector('[data-k=cant]').focus()}
   else if(k==='cant'){e.preventDefault();const nx=r.nextElementSibling;nx&&nx.classList.contains('r')?nx.querySelector('[data-k=material]').focus():addRow()}});
 let lastDel=null,tT=0;
 L$.addEventListener('click',e=>{
@@ -261,26 +263,26 @@ $('#xls').addEventListener('click',async()=>{
   const L=filled();if(!L.length){msg('No hay materiales en esta fecha.');return}msg('Preparando Excel…');
   try{await lib(XL,'ExcelJS');
     const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('Recepción');
-    ws.columns=[5,34,11,10,12,11,11,36,20,20,20].map(w=>({width:w}));
-    ws.mergeCells('A1:H1');ws.getCell('A1').value='ACTA DE RECEPCIÓN DE MATERIAL';ws.getCell('A1').font={bold:true,size:14};
-    ws.getCell('A2').value='Obra: '+($('#obra').value||'');ws.getCell('A3').value='Fecha: '+fmt(F());ws.getCell('A4').value='Proveedor: '+PV();
-    const hd=['N°','Material','Cant. recibida','Unidad','Estado','Cant. devuelta','Cant. aceptada','Motivo de devolución','Fotos'];
+    ws.columns=[5,26,32,11,10,12,11,11,36,20,20,20].map(w=>({width:w}));
+    ws.mergeCells('A1:I1');ws.getCell('A1').value='ACTA DE RECEPCIÓN DE MATERIAL';ws.getCell('A1').font={bold:true,size:14};
+    ws.getCell('A2').value='Obra: '+($('#obra').value||'');ws.getCell('A3').value='Fecha: '+fmt(F());
+    const hd=['N°','Proveedor','Material','Cant. recibida','Unidad','Estado','Cant. devuelta','Cant. aceptada','Motivo de devolución','Fotos'];
     const h=ws.getRow(5);h.values=hd;h.font={bold:true,color:{argb:'FFFFFFFF'}};h.alignment={wrapText:true,vertical:'middle'};
     hd.forEach((_,c)=>{h.getCell(c+1).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF1E2A30'}}});
     let r=6;
     for(const [n,i] of L.entries()){
       const row=ws.getRow(r),bad=i.estado==='malo';
-      row.values=[n+1,i.material,num(i.cant),i.und,bad?'DEVUELTO':'Bueno',bad?num(i.dev):0,null,bad?i.obs:''];
-      row.getCell(7).value={formula:`C${r}-F${r}`,result:acept(i)};
+      row.values=[n+1,i.prov||'',i.material,num(i.cant),i.und,bad?'DEVUELTO':'Bueno',bad?num(i.dev):0,null,bad?i.obs:''];
+      row.getCell(8).value={formula:`D${r}-G${r}`,result:acept(i)};
       row.alignment={vertical:'top',wrapText:true};
-      if(bad){row.getCell(5).font={bold:true,color:{argb:'FFC42D2D'}};row.getCell(6).font={bold:true,color:{argb:'FFC42D2D'}}}
+      if(bad){row.getCell(6).font={bold:true,color:{argb:'FFC42D2D'}};row.getCell(7).font={bold:true,color:{argb:'FFC42D2D'}}}
       const fs=bad?(i.fotos||[]):[];
-      if(fs.length){row.height=105;for(let k=0;k<fs.length;k++){try{const id=wb.addImage({buffer:await bufOf(fs[k]),extension:'jpeg'});ws.addImage(id,{tl:{col:8+k,row:r-1+.05},ext:{width:135,height:135}})}catch(e){}}}
+      if(fs.length){row.height=105;for(let k=0;k<fs.length;k++){try{const id=wb.addImage({buffer:await bufOf(fs[k]),extension:'jpeg'});ws.addImage(id,{tl:{col:9+k,row:r-1+.05},ext:{width:135,height:135}})}catch(e){}}}
       r++;
     }
     ws.views=[{state:'frozen',ySplit:5}];
-    r+=2;ws.getCell('B'+r).value='______________________';ws.getCell('H'+r).value='______________________';
-    ws.getCell('B'+(r+1)).value='Recibe';ws.getCell('H'+(r+1)).value='Entrega (proveedor)'+(PV()?': '+PV():'');
+    r+=2;ws.getCell('B'+r).value='______________________';ws.getCell('I'+r).value='______________________';
+    ws.getCell('B'+(r+1)).value='Recibe';ws.getCell('I'+(r+1)).value='Entrega (proveedor)';
     await save('Recepcion_material_'+F()+'.xlsx',new Blob([await wb.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
   }catch(e){msg('No se pudo generar el Excel: '+(e.message||'error'))}
 });
@@ -292,28 +294,28 @@ $('#pdf').addEventListener('click',async()=>{
     const head=()=>{doc.setFillColor(30,42,48);doc.rect(M,y,W-2*M,8,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(9);
       cols.forEach(([x,w,t],j)=>doc.text(t,j>1&&j!==3&&j!==4?x+w-2:x+2,y+5.5,{align:j>1&&j!==3&&j!==4?'right':'left'}));y+=8;doc.setTextColor(20)};
     const need=h=>{if(y+h>282){doc.addPage();y=14;head()}};
-    doc.setFillColor(30,42,48);doc.rect(0,0,W,28,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(16);
+    doc.setFillColor(30,42,48);doc.rect(0,0,W,26,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(16);
     doc.text('ACTA DE RECEPCIÓN DE MATERIAL',M,12);doc.setFont('helvetica','normal');doc.setFontSize(10);
-    doc.text('Obra: '+($('#obra').value||'—'),M,19);doc.text('Proveedor: '+(PV()||'—'),M,24.5);doc.text('Fecha: '+fmt(F()),W-M,12,{align:'right'});
+    doc.text('Obra: '+($('#obra').value||'—'),M,19);doc.text('Fecha: '+fmt(F()),W-M,12,{align:'right'});
     const nm=L.filter(i=>i.estado==='malo').length;doc.text(L.length+' materiales · '+(L.length-nm)+' buenos · '+nm+' con devolución',W-M,19,{align:'right'});
     y=32;head();
     for(const [n,i] of L.entries()){
       const bad=i.estado==='malo',mt=doc.splitTextToSize(i.material,70),ob=bad&&i.obs?doc.splitTextToSize('Motivo: '+i.obs,W-2*M-12):[];
-      const fs=bad?(i.fotos||[]):[],hf=fs.length?Math.ceil(fs.length/4)*44:0,rh=Math.max(8,mt.length*4.5+3.5);
+      const fs=bad?(i.fotos||[]):[],hf=fs.length?Math.ceil(fs.length/4)*44:0,pv=(i.prov||'').trim(),rh=Math.max(8,mt.length*4.5+3.5+(pv?5:0));
       need(rh+ob.length*4.5+hf+2);
       const y0=y;if(bad){doc.setFillColor(253,236,235);doc.rect(M,y,W-2*M,rh+ob.length*4.5+hf+(ob.length||hf?2:0),'F')}
       doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(20);
-      doc.text(String(n+1),M+2,y+5.5);doc.text(mt,M+10,y+5.5);
+      doc.text(String(n+1),M+2,y+5.5);doc.text(mt,M+10,y+5.5);if(pv){doc.setFontSize(8.5);doc.setTextColor(110);doc.text('Proveedor: '+pv,M+10,y+5.5+mt.length*4.5);doc.setFontSize(10);doc.setTextColor(20)}
       doc.text(String(num(i.cant)),M+100,y+5.5,{align:'right'});doc.text(i.und||'',M+104,y+5.5);
       doc.setFont('helvetica','bold');doc.setTextColor(bad?196:29,bad?45:122,bad?45:75);doc.text(bad?'DEVUELTO':'Bueno',M+122,y+5.5);
       doc.text(bad?String(num(i.dev)):'0',M+162,y+5.5,{align:'right'});doc.setTextColor(20);doc.text(String(acept(i)),M+184,y+5.5,{align:'right'});
       y+=rh;doc.setFont('helvetica','normal');doc.setFontSize(9.5);
-      if(ob.length){doc.setTextColor(150,30,30);doc.text(ob,M+10,y+1);doc.setTextColor(20);y+=ob.length*4.5}
+      if(ob.length){doc.setTextColor(150,30,30);doc.text(ob,M+10,y+2.5);doc.setTextColor(20);y+=ob.length*4.5+1.5}
       for(let k=0;k<fs.length;k++){try{const d=await urlOf(fs[k]),p=doc.getImageProperties(d),s=Math.min(42/p.width,40/p.height);doc.addImage(d,'JPEG',M+10+(k%4)*45,y+2+Math.floor(k/4)*44,p.width*s,p.height*s)}catch(e){}}
       y+=hf+(ob.length||hf?2:0);doc.setDrawColor(210);doc.setLineWidth(.2);doc.line(M,y,W-M,y);
     }
     need(30);y+=22;doc.setDrawColor(60);doc.setLineWidth(.3);doc.line(M,y,M+70,y);doc.line(W-M-70,y,W-M,y);
-    doc.setFontSize(9);doc.setTextColor(60);doc.text('Recibe',M,y+5);doc.text('Entrega (proveedor)'+(PV()?': '+PV():''),W-M-70,y+5);
+    doc.setFontSize(9);doc.setTextColor(60);doc.text('Recibe',M,y+5);doc.text('Entrega (proveedor)',W-M-70,y+5);
     const pc=doc.getNumberOfPages();for(let p=1;p<=pc;p++){doc.setPage(p);doc.setFontSize(8);doc.setTextColor(130);doc.text('Página '+p+' de '+pc,W-M,292,{align:'right'})}
     await save('Recepcion_material_'+F()+'.pdf',doc.output('blob'));
   }catch(e){msg('No se pudo generar el PDF: '+(e.message||'error'))}
