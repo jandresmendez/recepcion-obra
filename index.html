@@ -203,6 +203,17 @@ body:not([data-v=rec]) #v-rec,body:not([data-v=ped]) #v-ped,body:not([data-v=his
   <p id="msg"></p>
   <button type="button" id="share" hidden>Compartir el archivo (WhatsApp, correo…)</button>
 </div></nav>
+<style>
+.sheet{position:fixed;inset:0;z-index:8;background:rgba(10,12,14,.55);display:flex;align-items:flex-end;justify-content:center}
+.sheet[hidden]{display:none}
+.sheet .sb{background:var(--card);width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:18px 16px calc(16px + env(safe-area-inset-bottom));display:grid;gap:10px}
+.sheet .sb b{font:700 22px/1.1 "Barlow Condensed",sans-serif}
+.sheet .sb p{margin:0;font-size:14px;color:var(--mut)}
+.sheet .sb button{min-height:56px;font-size:17px}
+#shS{background:var(--acc);border-color:var(--acc);color:#fff}
+#shD{background:var(--slate);border-color:var(--slate);color:#fff}
+</style>
+<div class="sheet" id="sh" hidden><div class="sb"><b id="shT">Archivo listo</b><p id="shN"></p><button type="button" id="shS">Compartir (WhatsApp, correo…)</button><button type="button" id="shD">Descargar al teléfono</button><button type="button" id="shC">Cancelar</button></div></div>
 <div class="toast" id="toast" hidden><span id="tTxt"></span><button type="button" id="tUndo">Deshacer</button></div>
 <input id="camIn" type="file" accept="image/*" capture="environment" hidden>
 <div class="ov" id="ed" hidden>
@@ -355,12 +366,26 @@ setTimeout(()=>{lib(XL,'ExcelJS').catch(()=>{});lib(PD,'jspdf').catch(()=>{})},1
 async function bufOf(f){return(await fetch(src(f))).arrayBuffer()}
 async function urlOf(f){if(f.data)return f.data;const b=await (await fetch(src(f))).blob();return new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(r.result);r.readAsDataURL(b)})}
 const acept=i=>i.estado==='malo'?Math.max(0,num(i.cant)-num(i.dev)):num(i.cant);
-let lastFile=null;
-async function save(name,blob){
-  const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);
-  lastFile=new File([blob],name,{type:blob.type});msg('Guardado en Descargas: '+name);
-  try{$('#share').hidden=!(navigator.canShare&&navigator.canShare({files:[lastFile]}))}catch(e){}
+let lastFile=null,pend=null;
+const csvOf=rows=>'\ufeff'+rows.map(r=>r.map(v=>{v=v==null?'':String(v);return /[",\n;]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(',')).join('\r\n');
+const canSh=f=>{try{return !!(navigator.canShare&&navigator.canShare({files:[f]}))}catch(e){return false}};
+async function save(name,blob,csvRows){
+  pend={name,blob,csv:csvRows||null};const isX=/\.xlsx$/.test(name);
+  $('#shT').textContent=isX?'Excel listo':'PDF listo';
+  $('#shN').textContent=name+(isX&&!canSh(new File([blob],name,{type:blob.type}))?' — Chrome no permite compartir archivos Excel (.xlsx); al compartir se envía en formato CSV, que se abre en Excel (sin fotos). Para el archivo completo con fotos, use «Descargar».':'');
+  $('#sh').hidden=false;msg('');
 }
+$('#shC').addEventListener('click',()=>{$('#sh').hidden=true;pend=null});
+$('#sh').addEventListener('click',e=>{if(e.target.id==='sh'){$('#sh').hidden=true;pend=null}});
+$('#shD').addEventListener('click',()=>{if(!pend)return;const {name,blob}=pend;
+  const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);
+  $('#sh').hidden=true;msg('Descargado: '+name+' (carpeta Descargas)');pend=null});
+$('#shS').addEventListener('click',async()=>{if(!pend)return;const {name,blob,csv}=pend;
+  let f=new File([blob],name,{type:blob.type});
+  if(!canSh(f)&&csv){const n=name.replace(/\.xlsx$/,'.csv');f=new File([csvOf(csv)],n,{type:'text/csv'})}
+  if(!canSh(f)){msg('Este celular no permite compartir este archivo desde la app. Use «Descargar» y compártalo desde Descargas.');return}
+  try{await navigator.share({files:[f],title:f.name});$('#sh').hidden=true;msg('Compartido: '+f.name);pend=null}
+  catch(e){if(e&&e.name!=='AbortError')msg('No se pudo compartir: '+(e.message||'error'))}});
 $('#xls').addEventListener('click',async()=>{
   if(V==='ped')return xlsPed();
   const L=filled();if(!L.length){msg('Aún no ha recibido materiales de este pedido.');return}msg('Preparando Excel…');
@@ -386,7 +411,8 @@ $('#xls').addEventListener('click',async()=>{
     ws.views=[{state:'frozen',ySplit:5}];
     r+=2;ws.getCell('B'+r).value='______________________';ws.getCell('I'+r).value='______________________';
     ws.getCell('B'+(r+1)).value='Recibe';ws.getCell('I'+(r+1)).value='Entrega (proveedor)';
-    await save('Recepcion_pedido_'+((peds.find(x=>x.id===rpCur)||{}).num||'')+'_'+F()+'.xlsx',new Blob([await wb.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+    const cv=[['ACTA DE RECEPCIÓN DE MATERIAL'],['Obra',$('#obra').value||''],['Fecha',fmt(F())],['Pedido N°',(peds.find(x=>x.id===rpCur)||{}).num||''],[],hd.slice(0,10),...L.map((i,n)=>{const bad=i.estado==='malo';return [n+1,i.prov||'',i.material,num(i.cant),i.und,bad?'DEVUELTO':'Bueno',bad?num(i.dev):0,acept(i),bad?i.obs:'',i.nota||'']})];
+    await save('Recepcion_pedido_'+((peds.find(x=>x.id===rpCur)||{}).num||'')+'_'+F()+'.xlsx',new Blob([await wb.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),cv);
   }catch(e){msg('No se pudo generar el Excel: '+(e.message||'error'))}
 });
 $('#pdf').addEventListener('click',async()=>{
@@ -500,7 +526,8 @@ async function xlsPed(){
       row.getCell(6).font={bold:true,color:{argb:i.ok?'FF1D7A4B':'FFB24C05'}};row.alignment={vertical:'top',wrapText:true};r++}
     ws.views=[{state:'frozen',ySplit:5}];r+=2;
     ws.getCell('B'+r).value='______________________';ws.getCell('E'+r).value='______________________';ws.getCell('B'+(r+1)).value='Solicita';ws.getCell('E'+(r+1)).value='Autoriza';
-    await save('Pedido_material_'+curP.num+'_'+curP.fecha+'.xlsx',new Blob([await wb.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+    const cv=[['PEDIDO DE MATERIAL N° '+curP.num],['Obra',$('#obra').value||''],['Fecha',fmt(curP.fecha)],[],hd,...L.map((i,n)=>[n+1,i.prov||'',i.material,num(i.cant),i.und,i.ok?'Pedido':'Pendiente',i.nota||''])];
+    await save('Pedido_material_'+curP.num+'_'+curP.fecha+'.xlsx',new Blob([await wb.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),cv);
   }catch(e){msg('No se pudo generar el Excel: '+(e.message||'error'))}}
 async function pdfPed(){
   const L=pFilled();if(!L.length){msg('El pedido no tiene materiales.');return}msg('Preparando PDF…');
