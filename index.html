@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recepción de material en obra</title>
+<meta name="claude:search" content="Lista rápida para recibir materiales en obra desde el celular. Se escriben muchos materiales en filas con cantidad, unidad y estado bueno o malo; si viene dañado se anota la cantidad devuelta, el motivo y se toma una foto marcada en rojo. Funciona sin señal y exporta a Excel o PDF como acta de recepción. Parecido a una bitácora o checklist de bodega.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1e2a30">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: de obra, rápida, se usa con una mano y al sol.
+   IDEA: la hoja de recepción de bodega: renglones que se llenan uno tras otro.
+   PICTURE: la propia lista de materiales, con filas rojas para lo devuelto.
+   COLOUR+TYPE: pizarra + naranja de seguridad; verde bueno, rojo devuelto; Barlow Condensed / Barlow.
+   LAYOUT: una columna; barra fija abajo para agregar y exportar. */
+:root{color-scheme:light dark;--bg:light-dark(#f2f3f1,#111416);--card:light-dark(#fff,#1b2024);--ink:light-dark(#151a1d,#eef1ef);--mut:light-dark(#5a646a,#9ba6ac);--line:light-dark(#d9dcd9,#2d343a);--fld:light-dark(#f6f7f5,#14181b);--acc:#ec6a10;--ok:light-dark(#1d7a4b,#4fc187);--okBg:light-dark(#e3f3ea,#12301f);--bad:light-dark(#c42d2d,#ff7070);--badBg:light-dark(#fdeceb,#321515);--slate:#1e2a30}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+h1,h2{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 14px;font-weight:600}
+input,select{min-height:46px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--fld);width:100%}
+:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+.wrap{max-width:860px;margin:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--slate);color:#f3f5f4;padding:16px max(4vw,14px) 0}
+.top h1{font-size:clamp(30px,7vw,44px)}
+.meta{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:10px;margin:12px 0}
+.meta label{font-size:13px;color:#b9c3c8;display:block}
+.meta input{background:#2a383f;border-color:#3c4d55;color:#fff}
+.stats{display:flex;border-top:1px solid #34434a;margin:0 calc(-1*max(4vw,14px));padding:0 max(4vw,14px)}
+.stats div{flex:1;padding:9px 4px 11px;border-right:1px solid #34434a}.stats div:last-child{border:0}
+.stats b{font:700 28px/1 "Barlow Condensed",sans-serif;display:block}.stats span{font-size:13px;color:#b9c3c8}
+.stats .sg b{color:#7fdba9}.stats .sr b{color:#ff8a7a}
+.stripe{height:7px;background:repeating-linear-gradient(-45deg,var(--acc) 0 12px,var(--slate) 12px 24px)}
+#net{font-size:13px;color:#b9c3c8;margin:8px 0 0}
+</style>
+<header class="top"><div class="wrap">
+  <h1>Recepción de material</h1>
+  <div class="meta">
+    <div><label for="obra">Obra</label><input id="obra" placeholder="Nombre de la obra" autocomplete="off"></div>
+    <div><label for="fecha">Fecha</label><input id="fecha" type="date"></div>
+  </div>
+  <div class="stats">
+    <div><b id="sN">0</b><span>materiales</span></div>
+    <div class="sg"><b id="sB">0</b><span>buen estado</span></div>
+    <div class="sr"><b id="sM">0</b><span>con devolución</span></div>
+  </div>
+</div></header>
+<div class="stripe"></div>
+
+
+<style>
+#list{padding:14px max(4vw,14px) 0}
+.r{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px}
+.r.malo{border-color:var(--bad);background:var(--badBg)}
+.r1{display:flex;gap:8px;align-items:center}
+.n{font:700 18px/1 "Barlow Condensed",sans-serif;color:var(--mut);width:22px;text-align:right;flex:none}
+.r1 input{flex:1;font-weight:600}
+.del{flex:none;width:44px;padding:0;font-size:22px;line-height:1;color:var(--mut)}
+.r2{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,.9fr) minmax(0,1.4fr);gap:8px;margin-top:8px;padding-left:30px}
+.r2 input{text-align:right;font-weight:600}
+.tg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.tg button{border:0;border-radius:0;min-height:46px;padding:0 4px;font-size:15px;background:var(--card)}
+.tg button+button{border-left:1px solid var(--line)}
+.r.bueno .tg [data-e=bueno]{background:var(--ok);color:#fff}
+.r.malo .tg [data-e=malo]{background:var(--bad);color:#fff}
+.r3{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:8px;margin-top:8px;padding-left:30px}
+.r3 label{font-size:13px;font-weight:600;color:var(--bad);display:block}
+.ph{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.cam{background:var(--bad);border-color:var(--bad);color:#fff;display:inline-flex;align-items:center;gap:8px;min-height:48px}
+.cam svg{width:20px;height:20px}
+.th{position:relative;width:76px;height:76px;border-radius:8px;overflow:hidden;background:#000}
+.th img{width:100%;height:100%;object-fit:cover;display:block;cursor:zoom-in}
+.th button{position:absolute;min-height:28px;height:28px;padding:0 7px;font-size:12px;border-radius:7px;background:rgba(0,0,0,.66);color:#fff;border:0}
+.th .x{top:3px;right:3px}.th .mk{bottom:3px;left:3px}
+.empty{text-align:center;padding:30px 16px;color:var(--mut);border:2px dashed var(--line);border-radius:14px;margin-top:6px}
+@media(max-width:370px){.r2,.r3{padding-left:0}.r2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.tg{grid-column:1/-1}}
+.days{padding:14px max(4vw,14px) 0;color:var(--mut);font-size:14px}
+.days summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+.days div{display:flex;gap:8px;flex-wrap:wrap}.days button{min-height:40px;font-size:14px;font-weight:500}
+.days button.on{background:var(--ink);color:var(--bg)}
+</style>
+<main class="wrap">
+  <div id="list"></div>
+  <details class="days" id="days"><summary>Días anteriores</summary><div id="dlist"></div></details>
+</main>
+
+<style>
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--card);border-top:1px solid var(--line);padding:10px max(4vw,12px) calc(10px + env(safe-area-inset-bottom));box-shadow:0 -6px 20px rgba(0,0,0,.08)}
+.bar .wrap{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1fr);gap:8px}
+.bar button{min-height:54px}
+#add{background:var(--acc);border-color:var(--acc);color:#fff;font-size:18px}
+#xls{background:var(--slate);border-color:var(--slate);color:#fff}
+#pdf{background:var(--bad);border-color:var(--bad);color:#fff}
+#msg{font-size:13px;color:var(--mut);margin:6px 0 0;grid-column:1/-1;text-align:center}
+#msg:empty{display:none}
+#share{grid-column:1/-1;min-height:46px}#share[hidden]{display:none}
+.toast{position:fixed;left:12px;right:12px;bottom:calc(100px + env(safe-area-inset-bottom));z-index:6;max-width:440px;margin:auto;background:var(--slate);color:#fff;border-radius:12px;padding:8px 8px 8px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.toast[hidden]{display:none}.toast button{background:transparent;color:#ffb47a;border:0}
+.ov{position:fixed;inset:0;background:rgba(10,12,14,.95);z-index:9;display:flex;flex-direction:column;padding:10px}
+.ov[hidden]{display:none}
+.ov .cv{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.ov canvas,.ov img{max-width:100%;max-height:100%;touch-action:none;border-radius:6px}
+.ov .ob{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding-top:10px}
+.ov .ob p{color:#cfd6d9;margin:0;width:100%;text-align:center;font-size:14px}
+.ov .ok{background:var(--acc);border-color:var(--acc);color:#fff}
+</style>
+<nav class="bar"><div class="wrap">
+  <button type="button" id="add">+ Agregar</button>
+  <button type="button" id="xls">Excel</button>
+  <button type="button" id="pdf">PDF</button>
+  <p id="msg"></p>
+  <button type="button" id="share" hidden>Compartir el archivo (WhatsApp, correo…)</button>
+</div></nav>
+<div class="toast" id="toast" hidden><span id="tTxt"></span><button type="button" id="tUndo">Deshacer</button></div>
+<input id="camIn" type="file" accept="image/*" capture="environment" hidden>
+<div class="ov" id="ed" hidden>
+  <div class="cv"><canvas id="cv"></canvas></div>
+  <div class="ob"><p>Encierre con el dedo lo que está mal</p><button type="button" id="eUndo">Deshacer trazo</button><button type="button" id="eCan">Sin marcar</button><button type="button" class="ok" id="eOk">Listo</button></div>
+</div>
+<div class="ov" id="vw" hidden><div class="cv"><img id="vImg" alt="Foto del daño"></div><div class="ob"><button type="button" id="vX">Cerrar</button></div></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const hoy=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const fmt=f=>{const p=(f||'').split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:f};
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
+const num=v=>{const n=parseFloat(String(v).replace(',','.'));return isFinite(n)?n:0};
+
+const UNDS=['u','sacos','varillas','m³','m²','m','kg','qq','bloques','tablas','planchas','rollos','galones','litros','cajas','juegos','global'];
+const QUICK=[['Cemento GU 50 kg','sacos'],['Varilla 8 mm','varillas'],['Varilla 10 mm','varillas'],['Varilla 12 mm','varillas'],['Bloque 15 cm','bloques'],['Ladrillo','u'],['Arena','m³'],['Ripio','m³'],['Madera / tabla de encofrado','tablas'],['Pingos / puntales','u'],['Llave de paso','u'],['Llave de agua (grifo)','u'],['Tubo PVC','u'],['Codo PVC','u'],['Alambre de amarre','kg'],['Clavos','kg'],['Malla electrosoldada','planchas'],['Cable eléctrico','rollos'],['Pintura','galones']];
+const undOpts=sel=>UNDS.concat(UNDS.includes(sel)||!sel?[]:[sel]).map(u=>`<option${u===sel?' selected':''}>${esc(u)}</option>`).join('');
+const dl=document.createElement('datalist');dl.id='mats';document.body.appendChild(dl);
+
+/* datos: se guardan primero en el teléfono */
+let items=[];
+const IDB={d:null,
+  open(){return new Promise((ok,ko)=>{const r=indexedDB.open('recepcion-obra',1);r.onupgradeneeded=()=>r.result.createObjectStore('items',{keyPath:'id'});r.onsuccess=()=>{this.d=r.result;ok()};r.onerror=()=>ko(r.error)})},
+  tx(m,f){return new Promise((ok,ko)=>{const t=this.d.transaction('items',m);const q=f(t.objectStore('items'));t.oncomplete=()=>ok(q&&q.result);t.onerror=()=>ko(t.error)})},
+  all(){return this.tx('readonly',s=>s.getAll())},put(i){return this.tx('readwrite',s=>s.put(i))},del(id){return this.tx('readwrite',s=>s.delete(id))}};
+const put=i=>IDB.put(JSON.parse(JSON.stringify(i))).catch(()=>msg('No se pudo guardar en el teléfono.'));
+$('#obra').value=LS.get('rm_obra','');$('#obra').addEventListener('input',()=>LS.set('rm_obra',$('#obra').value));
+$('#fecha').value=hoy();
+const F=()=>$('#fecha').value||hoy();
+const day=()=>items.filter(i=>i.fecha===F()).sort((a,b)=>a.ts-b.ts);
+const filled=()=>day().filter(i=>(i.material||'').trim());
+const src=f=>f.data||('/_blob/'+f.id);
+const byId=id=>items.find(i=>i.id===id);
+
+function mats(){dl.innerHTML=[...new Set(items.map(i=>i.material).filter(Boolean))].map(x=>`<option value="${esc(x)}">`).join('')}
+function thumbs(i){return (i.fotos||[]).map((f,k)=>`<div class="th"><img src="${esc(src(f))}" alt="Foto ${k+1}" data-v="1"><button type="button" class="x" data-f="${k}" aria-label="Quitar foto">✕</button><button type="button" class="mk" data-f="${k}">Marcar</button></div>`).join('')}
+function rowHTML(i,n){
+  return `<div class="r ${i.estado==='malo'?'malo':'bueno'}" data-id="${esc(i.id)}">
+  <div class="r1"><span class="n">${n}</span><input data-k="material" list="mats" placeholder="Material" value="${esc(i.material)}" enterkeyhint="next"><button type="button" class="del" aria-label="Quitar material">×</button></div>
+  <div class="r2"><input data-k="cant" type="text" inputmode="decimal" placeholder="Cant." value="${i.cant===''||i.cant==null?'':esc(i.cant)}" enterkeyhint="next"><select data-k="und" aria-label="Unidad">${undOpts(i.und)}</select>
+  <div class="tg"><button type="button" data-e="bueno">Bueno</button><button type="button" data-e="malo">Malo</button></div></div>
+  ${i.estado==='malo'?`<div class="r3"><div><label>Devuelto</label><input data-k="dev" type="text" inputmode="decimal" value="${esc(i.dev)}"></div><div><label>Motivo de devolución</label><input data-k="obs" placeholder="Ej. sacos rotos, húmedos" value="${esc(i.obs)}"></div>
+  <div class="ph"><button type="button" class="cam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Tomar foto</button>${thumbs(i)}</div></div>`:''}
+  </div>`;
+}
+function renderList(){
+  const L=day();
+  $('#list').innerHTML=L.length?L.map((i,k)=>rowHTML(i,k+1)).join(''):`<div class="empty">Sin materiales el ${esc(fmt(F()))}.<br>Toque «+ Agregar» y escriba el material.</div>`;
+  stats();renderDays();
+}
+function stats(){const L=filled();$('#sN').textContent=L.length;$('#sB').textContent=L.filter(i=>i.estado!=='malo').length;$('#sM').textContent=L.filter(i=>i.estado==='malo').length}
+function renderDays(){
+  const c={};items.forEach(i=>{if((i.material||'').trim())c[i.fecha]=(c[i.fecha]||0)+1});
+  const ds=Object.keys(c).sort().reverse();$('#days').hidden=!ds.length;
+  $('#dlist').innerHTML=ds.map(d=>`<button type="button" data-d="${esc(d)}" class="${d===F()?'on':''}">${esc(fmt(d))} · ${c[d]}</button>`).join('');
+}
+function renumber(){document.querySelectorAll('#list .n').forEach((s,k)=>s.textContent=k+1)}
+function redrawRow(i){const el=document.querySelector(`.r[data-id="${CSS.escape(i.id)}"]`);if(!el)return renderList();const n=el.querySelector('.n').textContent;el.outerHTML=rowHTML(i,n)}
+
+function touch(i){i.obra=$('#obra').value.trim();put(i);stats()}
+function addRow(m='',u='u'){
+  const i={id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),fecha:F(),ts:Date.now(),material:m,cant:'',und:u,estado:'bueno',dev:0,obs:'',fotos:[]};
+  items.push(i);put(i);
+  if(day().length===1)renderList();else{$('#list').insertAdjacentHTML('beforeend',rowHTML(i,day().length));stats()}
+  const el=document.querySelector(`.r[data-id="${CSS.escape(i.id)}"]`);
+  el.scrollIntoView({block:'center',behavior:'smooth'});
+  el.querySelector(m?'[data-k=cant]':'[data-k=material]').focus({preventScroll:true});
+}
+$('#add').addEventListener('click',()=>addRow());
+$('#fecha').addEventListener('change',renderList);
+$('#dlist').addEventListener('click',e=>{const b=e.target.closest('button');if(b){$('#fecha').value=b.dataset.d;renderList();window.scrollTo({top:0,behavior:'smooth'})}});
+
+const L$=$('#list');
+L$.addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;const i=byId(e.target.closest('.r').dataset.id);if(!i)return;
+  i[k]=k==='cant'||k==='dev'?e.target.value.replace(',','.'):e.target.value;touch(i)});
+L$.addEventListener('change',e=>{if(e.target.dataset.k==='und'){const i=byId(e.target.closest('.r').dataset.id);i.und=e.target.value;touch(i)}if(e.target.dataset.k==='material')mats()});
+L$.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const k=e.target.dataset.k;const r=e.target.closest('.r');
+  if(k==='material'){e.preventDefault();r.querySelector('[data-k=cant]').focus()}
+  else if(k==='cant'){e.preventDefault();const nx=r.nextElementSibling;nx&&nx.classList.contains('r')?nx.querySelector('[data-k=material]').focus():addRow()}});
+let lastDel=null,tT=0;
+L$.addEventListener('click',e=>{
+  const r=e.target.closest('.r');if(!r)return;const i=byId(r.dataset.id);if(!i)return;
+  if(e.target.matches('img[data-v]')){$('#vImg').src=e.target.src;$('#vw').hidden=false;return}
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.e){if(i.estado===b.dataset.e)return;i.estado=b.dataset.e;if(i.estado==='malo'&&!num(i.dev))i.dev=i.cant;touch(i);redrawRow(i);
+    if(i.estado==='malo')document.querySelector(`.r[data-id="${CSS.escape(i.id)}"] [data-k=obs]`).focus();return}
+  if(b.classList.contains('del')){const idx=items.indexOf(i);items.splice(idx,1);IDB.del(i.id).catch(()=>{});lastDel={i,idx};renderList();
+    $('#tTxt').textContent='Se quitó «'+(i.material||'fila vacía')+'»';$('#toast').hidden=false;clearTimeout(tT);tT=setTimeout(()=>{$('#toast').hidden=true},6000);return}
+  if(b.classList.contains('cam')){camRow=i.id;$('#camIn').click();return}
+  if(b.classList.contains('x')){i.fotos.splice(+b.dataset.f,1);touch(i);redrawRow(i);return}
+  if(b.classList.contains('mk'))openEd(i.id,+b.dataset.f);
+});
+$('#tUndo').addEventListener('click',()=>{if(!lastDel)return;const {i,idx}=lastDel;items.splice(Math.min(idx,items.length),0,i);put(i);renderList();$('#toast').hidden=true;lastDel=null});
+$('#vX').addEventListener('click',()=>{$('#vw').hidden=true});
+
+/* fotos */
+let camRow=null;
+function loadImg(s){return new Promise((ok,ko)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=ko;im.src=s})}
+async function shrink(file){const u=URL.createObjectURL(file);try{const im=await loadImg(u);const k=Math.min(1,1400/Math.max(im.naturalWidth,im.naturalHeight));const c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.72)}finally{URL.revokeObjectURL(u)}}
+$('#camIn').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';const i=byId(camRow);if(!f||!i)return;
+  try{i.fotos=i.fotos||[];i.fotos.push({data:await shrink(f)});touch(i);redrawRow(i);openEd(i.id,i.fotos.length-1)}catch(er){msg('No se pudo leer la foto.')}});
+const cv=$('#cv'),cx=cv.getContext('2d');let base=null,strokes=[],cur=null,edT=null;
+async function openEd(id,k){edT={id,k};strokes=[];const i=byId(id);try{base=await loadImg(src(i.fotos[k]))}catch(e){msg('No se pudo abrir la foto.');return}cv.width=base.naturalWidth;cv.height=base.naturalHeight;redraw();$('#ed').hidden=false}
+function redraw(){cx.drawImage(base,0,0);cx.strokeStyle='#ff1f1f';cx.lineCap=cx.lineJoin='round';cx.lineWidth=Math.max(5,cv.width/110);
+  for(const s of strokes){cx.beginPath();s.forEach((p,j)=>j?cx.lineTo(p[0],p[1]):cx.moveTo(p[0],p[1]));if(s.length===1)cx.lineTo(s[0][0]+.1,s[0][1]);cx.stroke()}}
+const pt=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height]};
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);cur=[pt(e)];strokes.push(cur);redraw()});
+cv.addEventListener('pointermove',e=>{if(cur){cur.push(pt(e));redraw()}});
+const up=()=>{cur=null};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+$('#eUndo').addEventListener('click',()=>{strokes.pop();redraw()});
+$('#eCan').addEventListener('click',()=>{$('#ed').hidden=true});
+$('#eOk').addEventListener('click',()=>{const i=byId(edT.id);if(i&&strokes.length){i.fotos[edT.k]={data:cv.toDataURL('image/jpeg',.78)};touch(i);redrawRow(i)}$('#ed').hidden=true});
+
+function msg(t){$('#msg').textContent=t}
+/* exportar */
+function lib(u,g){return window[g]?Promise.resolve():new Promise((ok,ko)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>{s.remove();ko(new Error('no se encontró el exportador'))};document.head.appendChild(s)})}
+const XL='https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js',PD='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+setTimeout(()=>{lib(XL,'ExcelJS').catch(()=>{});lib(PD,'jspdf').catch(()=>{})},1500);
+async function bufOf(f){return(await fetch(src(f))).arrayBuffer()}
+async function urlOf(f){if(f.data)return f.data;const b=await (await fetch(src(f))).blob();return new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(r.result);r.readAsDataURL(b)})}
+const acept=i=>i.estado==='malo'?Math.max(0,num(i.cant)-num(i.dev)):num(i.cant);
+let lastFile=null;
+async function save(name,blob){
+  const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);
+  lastFile=new File([blob],name,{type:blob.type});msg('Guardado en Descargas: '+name);
+  try{$('#share').hidden=!(navigator.canShare&&navigator.canShare({files:[lastFile]}))}catch(e){}
+}
+$('#xls').addEventListener('click',async()=>{
+  const L=filled();if(!L.length){msg('No hay materiales en esta fecha.');return}msg('Preparando Excel…');
+  try{await lib(XL,'ExcelJS');
+    const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('Recepción');
+    ws.columns=[5,34,11,10,12,11,11,36,20,20,20].map(w=>({width:w}));
+    ws.mergeCells('A1:H1');ws.getCell('A1').value='ACTA DE RECEPCIÓN DE MATERIAL';ws.getCell('A1').font={bold:true,size:14};
+    ws.getCell('A2').value='Obra: '+($('#obra').value||'');ws.getCell('A3').value='Fecha: '+fmt(F());
+    const hd=['N°','Material','Cant. recibida','Unidad','Estado','Cant. devuelta','Cant. aceptada','Motivo de devolución','Fotos'];
+    const h=ws.getRow(5);h.values=hd;h.font={bold:true,color:{argb:'FFFFFFFF'}};h.alignment={wrapText:true,vertical:'middle'};
+    hd.forEach((_,c)=>{h.getCell(c+1).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF1E2A30'}}});
+    let r=6;
+    for(const [n,i] of L.entries()){
+      const row=ws.getRow(r),bad=i.estado==='malo';
+      row.values=[n+1,i.material,num(i.cant),i.und,bad?'DEVUELTO':'Bueno',bad?num(i.dev):0,null,bad?i.obs:''];
+      row.getCell(7).value={formula:`C${r}-F${r}`,result:acept(i)};
+      row.alignment={vertical:'top',wrapText:true};
+      if(bad){row.getCell(5).font={bold:true,color:{argb:'FFC42D2D'}};row.getCell(6).font={bold:true,color:{argb:'FFC42D2D'}}}
+      const fs=bad?(i.fotos||[]):[];
+      if(fs.length){row.height=105;for(let k=0;k<fs.length;k++){try{const id=wb.addImage({buffer:await bufOf(fs[k]),extension:'jpeg'});ws.addImage(id,{tl:{col:8+k,row:r-1+.05},ext:{width:135,height:135}})}catch(e){}}}
+      r++;
+    }
+    ws.views=[{state:'frozen',ySplit:5}];
+    r+=2;ws.getCell('B'+r).value='______________________';ws.getCell('H'+r).value='______________________';
+    ws.getCell('B'+(r+1)).value='Recibe';ws.getCell('H'+(r+1)).value='Entrega';
+    await save('Recepcion_material_'+F()+'.xlsx',new Blob([await wb.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+  }catch(e){msg('No se pudo generar el Excel: '+(e.message||'error'))}
+});
+$('#pdf').addEventListener('click',async()=>{
+  const L=filled();if(!L.length){msg('No hay materiales en esta fecha.');return}msg('Preparando PDF…');
+  try{await lib(PD,'jspdf');
+    const doc=new jspdf.jsPDF({unit:'mm',format:'a4'}),W=210,M=12;let y;
+    const cols=[[M,8,'N°'],[M+8,74,'Material'],[M+82,20,'Recibido'],[M+102,18,'Unidad'],[M+120,22,'Estado'],[M+142,22,'Devuelto'],[M+164,22,'Aceptado']];
+    const head=()=>{doc.setFillColor(30,42,48);doc.rect(M,y,W-2*M,8,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(9);
+      cols.forEach(([x,w,t],j)=>doc.text(t,j>1&&j!==3&&j!==4?x+w-2:x+2,y+5.5,{align:j>1&&j!==3&&j!==4?'right':'left'}));y+=8;doc.setTextColor(20)};
+    const need=h=>{if(y+h>282){doc.addPage();y=14;head()}};
+    doc.setFillColor(30,42,48);doc.rect(0,0,W,26,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(16);
+    doc.text('ACTA DE RECEPCIÓN DE MATERIAL',M,12);doc.setFont('helvetica','normal');doc.setFontSize(10);
+    doc.text('Obra: '+($('#obra').value||'—'),M,19);doc.text('Fecha: '+fmt(F()),W-M,12,{align:'right'});
+    const nm=L.filter(i=>i.estado==='malo').length;doc.text(L.length+' materiales · '+(L.length-nm)+' buenos · '+nm+' con devolución',W-M,19,{align:'right'});
+    y=32;head();
+    for(const [n,i] of L.entries()){
+      const bad=i.estado==='malo',mt=doc.splitTextToSize(i.material,70),ob=bad&&i.obs?doc.splitTextToSize('Motivo: '+i.obs,W-2*M-12):[];
+      const fs=bad?(i.fotos||[]):[],hf=fs.length?Math.ceil(fs.length/4)*44:0,rh=Math.max(8,mt.length*4.5+3.5);
+      need(rh+ob.length*4.5+hf+2);
+      const y0=y;if(bad){doc.setFillColor(253,236,235);doc.rect(M,y,W-2*M,rh+ob.length*4.5+hf+(ob.length||hf?2:0),'F')}
+      doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(20);
+      doc.text(String(n+1),M+2,y+5.5);doc.text(mt,M+10,y+5.5);
+      doc.text(String(num(i.cant)),M+100,y+5.5,{align:'right'});doc.text(i.und||'',M+104,y+5.5);
+      doc.setFont('helvetica','bold');doc.setTextColor(bad?196:29,bad?45:122,bad?45:75);doc.text(bad?'DEVUELTO':'Bueno',M+122,y+5.5);
+      doc.text(bad?String(num(i.dev)):'0',M+162,y+5.5,{align:'right'});doc.setTextColor(20);doc.text(String(acept(i)),M+184,y+5.5,{align:'right'});
+      y+=rh;doc.setFont('helvetica','normal');doc.setFontSize(9.5);
+      if(ob.length){doc.setTextColor(150,30,30);doc.text(ob,M+10,y+1);doc.setTextColor(20);y+=ob.length*4.5}
+      for(let k=0;k<fs.length;k++){try{const d=await urlOf(fs[k]),p=doc.getImageProperties(d),s=Math.min(42/p.width,40/p.height);doc.addImage(d,'JPEG',M+10+(k%4)*45,y+2+Math.floor(k/4)*44,p.width*s,p.height*s)}catch(e){}}
+      y+=hf+(ob.length||hf?2:0);doc.setDrawColor(210);doc.setLineWidth(.2);doc.line(M,y,W-M,y);
+    }
+    need(30);y+=22;doc.setDrawColor(60);doc.setLineWidth(.3);doc.line(M,y,M+70,y);doc.line(W-M-70,y,W-M,y);
+    doc.setFontSize(9);doc.setTextColor(60);doc.text('Recibe',M,y+5);doc.text('Entrega',W-M-70,y+5);
+    const pc=doc.getNumberOfPages();for(let p=1;p<=pc;p++){doc.setPage(p);doc.setFontSize(8);doc.setTextColor(130);doc.text('Página '+p+' de '+pc,W-M,292,{align:'right'})}
+    await save('Recepcion_material_'+F()+'.pdf',doc.output('blob'));
+  }catch(e){msg('No se pudo generar el PDF: '+(e.message||'error'))}
+});
+
+$('#share').addEventListener('click',()=>{if(lastFile)navigator.share({files:[lastFile],title:lastFile.name}).catch(()=>{})});
+mats();renderList();
+IDB.open().then(()=>IDB.all()).then(a=>{items=(a||[]).map(i=>({...i,fotos:i.fotos||[]}));mats();renderList()}).catch(()=>msg('Este navegador no permite guardar datos; use Chrome.'));
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
