@@ -70,7 +70,12 @@ body:not([data-v=rec]) #v-rec,body:not([data-v=ped]) #v-ped,body:not([data-v=his
 .fromp{margin:14px max(4vw,14px) 0;background:var(--card);border:2px solid var(--acc);border-radius:14px;padding:4px 12px}
 .fromp summary{min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;font-weight:600;font-size:17px}
 .fromp summary b{font-size:14px;color:var(--acc);font-weight:600}
-.fromp label{font-size:13px;color:var(--mut);display:block;margin-top:4px}
+.rpq{margin:2px 0 6px;font-size:14px;color:var(--mut)}
+.rpch{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;padding-bottom:6px}
+.rpch button{min-height:56px;text-align:left;border-radius:12px;line-height:1.2;padding:6px 14px}
+.rpch button small{display:block;font-weight:500;font-size:13px;color:var(--mut)}
+.rpch button.on{background:var(--acc);border-color:var(--acc);color:#fff}.rpch button.on small{color:#ffe3cf}
+.rpch button.done:not(.on){border-color:var(--ok)}
 #rpList{margin:10px 0 8px}
 .pi{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 6px;border-top:1px solid var(--line);border-radius:8px}
 .pi .ro{flex-basis:100%;min-height:40px;font-size:15px}
@@ -118,8 +123,8 @@ body:not([data-v=rec]) #v-rec,body:not([data-v=ped]) #v-ped,body:not([data-v=his
 .days button.on{background:var(--ink);color:var(--bg)}
 </style>
 <main class="wrap" id="v-rec">
-  <details class="fromp" id="fromp" hidden><summary><span>Recibir de un pedido</span><b id="rpCnt"></b></summary>
-    <label for="rpSel">Pedido</label><select id="rpSel"></select>
+  <details class="fromp" id="fromp" hidden open><summary><span>Recibir de un pedido</span><b id="rpCnt"></b></summary>
+    <p class="rpq">Elija el pedido que va a recibir:</p><div class="rpch" id="rpSel"></div>
     <div id="rpList"></div>
   </details>
   <div id="list"></div>
@@ -493,17 +498,18 @@ async function pdfPed(){
 
 /* ===== recibir desde pedido ===== */
 function unlinkRec(rid){for(const p of peds)for(const i of p.items)if(i.recId===rid){i.rec=false;i.recMal=false;i.recId='';savePed(p)}}
+let rpCur='';
 function renderFromP(){
   const L=peds.filter(p=>p.items.some(i=>(i.material||'').trim())).sort((a,b)=>b.ts-a.ts);
   $('#fromp').hidden=!L.length;if(!L.length)return;
   let sel=LS.get('rm_rped','');if(!L.find(p=>p.id===sel)){const pend=L.find(p=>p.items.some(i=>(i.material||'').trim()&&!i.rec));sel=(pend||L[0]).id}
-  $('#rpSel').innerHTML=L.map(p=>{const it=p.items.filter(i=>(i.material||'').trim()),r=it.filter(i=>i.rec).length;
-    return `<option value="${esc(p.id)}"${p.id===sel?' selected':''}>Pedido N° ${esc(p.num)} · ${esc(fmt(p.fecha))} · ${r}/${it.length} recibidos</option>`}).join('');
+  rpCur=sel;$('#rpSel').innerHTML=L.map(p=>{const it=p.items.filter(i=>(i.material||'').trim()),r=it.filter(i=>i.rec).length;
+    return `<button type="button" data-p="${esc(p.id)}" class="${p.id===sel?'on':''} ${r===it.length?'done':''}">Pedido N° ${esc(p.num)}<small>${esc(fmt(p.fecha))} · ${r}/${it.length} recibidos${r===it.length?' ✓':''}</small></button>`}).join('');
   const p=L.find(x=>x.id===sel),it=p.items.filter(i=>(i.material||'').trim());
   const pend=it.filter(i=>!i.rec).length;$('#rpCnt').textContent=pend?pend+' por recibir':'todo recibido ✓';
   $('#rpList').innerHTML=it.map(i=>`<div class="pi ${i.rec?(i.recMal?'bad':'on'):''}" data-id="${esc(i.id)}"><div><b>${esc(i.material)}</b><small>${esc(i.cant)} ${esc(i.und)}${i.prov?' · '+esc(i.prov):''}${i.nota?' · '+esc(i.nota):''}</small></div><button type="button" class="rk">${i.rec&&!i.recMal?'✓ Recibido':'Recibir'}</button><button type="button" class="rx" aria-label="No llegó bien">✕</button><input class="ro" placeholder="Observación / inconveniente" value="${esc(i.recObs)}"></div>`).join('');
 }
-$('#rpSel').addEventListener('change',()=>{LS.set('rm_rped',$('#rpSel').value);renderFromP()});
+$('#rpSel').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;LS.set('rm_rped',b.dataset.p);renderFromP()});
 function linkRec(p,i,mal){let r=items.find(x=>x.id===i.recId);
   if(!r){r={id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),fecha:F(),ts:Date.now(),prov:i.prov||'',material:i.material,cant:i.cant,und:i.und,estado:mal?'malo':'bueno',dev:mal?i.cant:0,obs:mal?(i.recObs||''):'',nota:mal?'':(i.recObs||''),fotos:[],pedNum:p.num,pedId:p.id,obra:$('#obra').value.trim()};items.push(r)}
   else{r.estado=mal?'malo':'bueno';r.dev=mal?(num(r.dev)?r.dev:r.cant):0;if(mal)r.obs=r.obs||i.recObs||'';else r.nota=r.nota||i.recObs||''}
@@ -511,7 +517,7 @@ function linkRec(p,i,mal){let r=items.find(x=>x.id===i.recId);
   msg(mal?'«'+i.material+'» marcado con problema. Anote qué pasó y tome la foto en la lista.':'«'+i.material+'» agregado a la recepción.');
   if(mal){const el=document.querySelector(`#rpList .pi[data-id="${CSS.escape(i.id)}"] .ro`);if(el)el.focus()}}
 function unlinkP(p,i){const r=items.find(x=>x.id===i.recId);if(r){items.splice(items.indexOf(r),1);IDB.del(r.id).catch(()=>{})}i.rec=false;i.recMal=false;i.recId='';savePed(p);renderList();msg('Se quitó «'+i.material+'» de la recepción.')}
-const rpItem=el=>{const p=peds.find(x=>x.id===$('#rpSel').value);const i=p&&p.items.find(x=>x.id===el.closest('.pi').dataset.id);return [p,i]};
+const rpItem=el=>{const p=peds.find(x=>x.id===rpCur);const i=p&&p.items.find(x=>x.id===el.closest('.pi').dataset.id);return [p,i]};
 $('#rpList').addEventListener('click',e=>{const b=e.target.closest('.rk,.rx');if(!b)return;const [p,i]=rpItem(b);if(!i)return;
   if(b.classList.contains('rk')){if(i.rec&&!i.recMal)unlinkP(p,i);else linkRec(p,i,false)}
   else{if(i.rec&&i.recMal)unlinkP(p,i);else linkRec(p,i,true)}});
