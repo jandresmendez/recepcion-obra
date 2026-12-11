@@ -67,6 +67,20 @@ body:not([data-v=rec]) #v-rec,body:not([data-v=ped]) #v-ped,body:not([data-v=his
 
 <style>
 #list{padding:14px max(4vw,14px) 0}
+.fromp{margin:14px max(4vw,14px) 0;background:var(--card);border:2px solid var(--acc);border-radius:14px;padding:4px 12px}
+.fromp summary{min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;font-weight:600;font-size:17px}
+.fromp summary b{font-size:14px;color:var(--acc);font-weight:600}
+.fromp label{font-size:13px;color:var(--mut);display:block;margin-top:4px}
+#rpList{margin:10px 0 8px}
+.pi{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.pi div{flex:1}.pi small{display:block;color:var(--mut);font-size:13px}
+.pi button{flex:none;min-height:44px;min-width:118px}
+.pi.on button{background:var(--ok);border-color:var(--ok);color:#fff}
+.pi.on b{text-decoration:line-through;text-decoration-color:var(--ok)}
+.tagp{display:block;font-size:12px;font-weight:600;color:var(--acc);margin:-2px 0 6px 30px}
+.rtag{display:block;font-size:12px;font-weight:600;color:var(--ok);margin:6px 0 0 30px}
+.rn{margin-top:8px;padding-left:30px}.rn input{min-height:42px;font-size:15px}
+@media(max-width:370px){.rn,.rtag,.tagp{padding-left:0;margin-left:0}}
 .r{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px}
 .r.malo{border-color:var(--bad);background:var(--badBg)}
 .r0{display:flex;align-items:center;gap:8px;margin:0 52px 6px 30px}
@@ -100,6 +114,10 @@ body:not([data-v=rec]) #v-rec,body:not([data-v=ped]) #v-ped,body:not([data-v=his
 .days button.on{background:var(--ink);color:var(--bg)}
 </style>
 <main class="wrap" id="v-rec">
+  <details class="fromp" id="fromp" hidden><summary><span>Recibir de un pedido</span><b id="rpCnt"></b></summary>
+    <label for="rpSel">Pedido</label><select id="rpSel"></select>
+    <div id="rpList"></div>
+  </details>
   <div id="list"></div>
   <details class="days" id="days"><summary>Días anteriores</summary><div id="dlist"></div></details>
 </main>
@@ -208,10 +226,11 @@ function mats(){dl.innerHTML=[...new Set(items.concat(...(typeof peds!=='undefin
 function thumbs(i){return (i.fotos||[]).map((f,k)=>`<div class="th"><img src="${esc(src(f))}" alt="Foto ${k+1}" data-v="1"><button type="button" class="x" data-f="${k}" aria-label="Quitar foto">✕</button><button type="button" class="mk" data-f="${k}">Marcar</button></div>`).join('')}
 function rowHTML(i,n){
   return `<div class="r ${i.estado==='malo'?'malo':'bueno'}" data-id="${esc(i.id)}">
-  <div class="r0"><span>Proveedor</span><input data-k="prov" list="provs" placeholder="Nombre del proveedor" value="${esc(i.prov)}" enterkeyhint="next"></div>
+  <div class="r0"><span>Proveedor</span><input data-k="prov" list="provs" placeholder="Nombre del proveedor" value="${esc(i.prov)}" enterkeyhint="next"></div>${i.pedNum?`<span class="tagp">Del pedido N° ${esc(i.pedNum)}</span>`:''}
   <div class="r1"><span class="n">${n}</span><input data-k="material" list="mats" placeholder="Material" value="${esc(i.material)}" enterkeyhint="next"><button type="button" class="del" aria-label="Quitar material">×</button></div>
   <div class="r2"><input data-k="cant" type="text" inputmode="decimal" placeholder="Cant." value="${i.cant===''||i.cant==null?'':esc(i.cant)}" enterkeyhint="next"><select data-k="und" aria-label="Unidad">${undOpts(i.und)}</select>
   <div class="tg"><button type="button" data-e="bueno">Bueno</button><button type="button" data-e="malo">Malo</button></div></div>
+  <div class="rn"><input data-k="nota" placeholder="Observación (opcional)" value="${esc(i.nota)}"></div>
   ${i.estado==='malo'?`<div class="r3"><div><label>Devuelto</label><input data-k="dev" type="text" inputmode="decimal" value="${esc(i.dev)}"></div><div><label>Motivo de devolución</label><input data-k="obs" placeholder="Ej. sacos rotos, húmedos" value="${esc(i.obs)}"></div>
   <div class="ph"><button type="button" class="cam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Tomar foto</button>${thumbs(i)}</div></div>`:''}
   </div>`;
@@ -219,7 +238,7 @@ function rowHTML(i,n){
 function renderList(){
   const L=day();
   $('#list').innerHTML=L.length?L.map((i,k)=>rowHTML(i,k+1)).join(''):`<div class="empty">Sin materiales el ${esc(fmt(F()))}.<br>Toque «+ Agregar» y escriba el material.</div>`;
-  stats();renderDays();
+  stats();renderDays();if(typeof renderFromP==='function')renderFromP();
 }
 function stats(){const L=filled();$('#sN').textContent=L.length;$('#sB').textContent=L.filter(i=>i.estado!=='malo').length;$('#sM').textContent=L.filter(i=>i.estado==='malo').length}
 function renderDays(){
@@ -260,7 +279,7 @@ L$.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.e){if(i.estado===b.dataset.e)return;i.estado=b.dataset.e;if(i.estado==='malo'&&!num(i.dev))i.dev=i.cant;touch(i);redrawRow(i);
     if(i.estado==='malo')document.querySelector(`.r[data-id="${CSS.escape(i.id)}"] [data-k=obs]`).focus();return}
-  if(b.classList.contains('del')){const idx=items.indexOf(i);items.splice(idx,1);IDB.del(i.id).catch(()=>{});renderList();
+  if(b.classList.contains('del')){const idx=items.indexOf(i);items.splice(idx,1);IDB.del(i.id).catch(()=>{});unlinkRec(i.id);renderList();
     toast('Se quitó «'+(i.material||'fila vacía')+'»',()=>{items.splice(Math.min(idx,items.length),0,i);put(i);renderList()});return}
   if(b.classList.contains('cam')){camRow=i.id;$('#camIn').click();return}
   if(b.classList.contains('x')){i.fotos.splice(+b.dataset.f,1);touch(i);redrawRow(i);return}
@@ -306,21 +325,21 @@ $('#xls').addEventListener('click',async()=>{
   const L=filled();if(!L.length){msg('No hay materiales en esta fecha.');return}msg('Preparando Excel…');
   try{await lib(XL,'ExcelJS');
     const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('Recepción');
-    ws.columns=[5,26,32,11,10,12,11,11,36,20,20,20].map(w=>({width:w}));
+    ws.columns=[5,26,32,11,10,12,11,11,32,32,20,20,20].map(w=>({width:w}));
     ws.mergeCells('A1:I1');ws.getCell('A1').value='ACTA DE RECEPCIÓN DE MATERIAL';ws.getCell('A1').font={bold:true,size:14};
     ws.getCell('A2').value='Obra: '+($('#obra').value||'');ws.getCell('A3').value='Fecha: '+fmt(F());
-    const hd=['N°','Proveedor','Material','Cant. recibida','Unidad','Estado','Cant. devuelta','Cant. aceptada','Motivo de devolución','Fotos'];
+    const hd=['N°','Proveedor','Material','Cant. recibida','Unidad','Estado','Cant. devuelta','Cant. aceptada','Motivo de devolución','Observación','Fotos'];
     const h=ws.getRow(5);h.values=hd;h.font={bold:true,color:{argb:'FFFFFFFF'}};h.alignment={wrapText:true,vertical:'middle'};
     hd.forEach((_,c)=>{h.getCell(c+1).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF1E2A30'}}});
     let r=6;
     for(const [n,i] of L.entries()){
       const row=ws.getRow(r),bad=i.estado==='malo';
-      row.values=[n+1,i.prov||'',i.material,num(i.cant),i.und,bad?'DEVUELTO':'Bueno',bad?num(i.dev):0,null,bad?i.obs:''];
+      row.values=[n+1,i.prov||'',i.material,num(i.cant),i.und,bad?'DEVUELTO':'Bueno',bad?num(i.dev):0,null,bad?i.obs:'',i.nota||''];
       row.getCell(8).value={formula:`D${r}-G${r}`,result:acept(i)};
       row.alignment={vertical:'top',wrapText:true};
       if(bad){row.getCell(6).font={bold:true,color:{argb:'FFC42D2D'}};row.getCell(7).font={bold:true,color:{argb:'FFC42D2D'}}}
       const fs=bad?(i.fotos||[]):[];
-      if(fs.length){row.height=105;for(let k=0;k<fs.length;k++){try{const id=wb.addImage({buffer:await bufOf(fs[k]),extension:'jpeg'});ws.addImage(id,{tl:{col:9+k,row:r-1+.05},ext:{width:135,height:135}})}catch(e){}}}
+      if(fs.length){row.height=105;for(let k=0;k<fs.length;k++){try{const id=wb.addImage({buffer:await bufOf(fs[k]),extension:'jpeg'});ws.addImage(id,{tl:{col:10+k,row:r-1+.05},ext:{width:135,height:135}})}catch(e){}}}
       r++;
     }
     ws.views=[{state:'frozen',ySplit:5}];
@@ -344,7 +363,7 @@ $('#pdf').addEventListener('click',async()=>{
     const nm=L.filter(i=>i.estado==='malo').length;doc.text(L.length+' materiales · '+(L.length-nm)+' buenos · '+nm+' con devolución',W-M,19,{align:'right'});
     y=32;head();
     for(const [n,i] of L.entries()){
-      const bad=i.estado==='malo',mt=doc.splitTextToSize(i.material,70),ob=bad&&i.obs?doc.splitTextToSize('Motivo: '+i.obs,W-2*M-12):[];
+      const bad=i.estado==='malo',mt=doc.splitTextToSize(i.material,70),obM=bad&&i.obs?doc.splitTextToSize('Motivo: '+i.obs,W-2*M-12):[],obN=(i.nota||'').trim()?doc.splitTextToSize('Obs.: '+i.nota.trim(),W-2*M-12):[],ob=[...obM,...obN];
       const fs=bad?(i.fotos||[]):[],hf=fs.length?Math.ceil(fs.length/4)*44:0,pv=(i.prov||'').trim(),rh=Math.max(8,mt.length*4.5+3.5+(pv?5:0));
       need(rh+ob.length*4.5+hf+2);
       const y0=y;if(bad){doc.setFillColor(253,236,235);doc.rect(M,y,W-2*M,rh+ob.length*4.5+hf+(ob.length||hf?2:0),'F')}
@@ -354,7 +373,7 @@ $('#pdf').addEventListener('click',async()=>{
       doc.setFont('helvetica','bold');doc.setTextColor(bad?196:29,bad?45:122,bad?45:75);doc.text(bad?'DEVUELTO':'Bueno',M+122,y+5.5);
       doc.text(bad?String(num(i.dev)):'0',M+162,y+5.5,{align:'right'});doc.setTextColor(20);doc.text(String(acept(i)),M+184,y+5.5,{align:'right'});
       y+=rh;doc.setFont('helvetica','normal');doc.setFontSize(9.5);
-      if(ob.length){doc.setTextColor(150,30,30);doc.text(ob,M+10,y+2.5);doc.setTextColor(20);y+=ob.length*4.5+1.5}
+      if(ob.length){if(obM.length){doc.setTextColor(150,30,30);doc.text(obM,M+10,y+2.5)}if(obN.length){doc.setTextColor(60);doc.text(obN,M+10,y+2.5+obM.length*4.5)}doc.setTextColor(20);y+=ob.length*4.5+1.5}
       for(let k=0;k<fs.length;k++){try{const d=await urlOf(fs[k]),p=doc.getImageProperties(d),s=Math.min(42/p.width,40/p.height);doc.addImage(d,'JPEG',M+10+(k%4)*45,y+2+Math.floor(k/4)*44,p.width*s,p.height*s)}catch(e){}}
       y+=hf+(ob.length||hf?2:0);doc.setDrawColor(210);doc.setLineWidth(.2);doc.line(M,y,W-M,y);
     }
@@ -386,6 +405,7 @@ function rowP(i,n){
   <div class="r1"><span class="n">${n}</span><input data-k="material" list="mats" placeholder="Material" value="${esc(i.material)}" enterkeyhint="next"><button type="button" class="del" aria-label="Quitar material">×</button></div>
   <div class="r2"><input data-k="cant" type="text" inputmode="decimal" placeholder="Cant." value="${i.cant===''||i.cant==null?'':esc(i.cant)}" enterkeyhint="next"><select data-k="und" aria-label="Unidad">${undOpts(i.und)}</select>
   <button type="button" class="chk">${i.ok?'✓ Pedido':'Marcar pedido'}</button></div>
+  <div class="rn"><input data-k="nota" placeholder="Observación (opcional)" value="${esc(i.nota)}"></div>${i.rec?'<span class="rtag">✓ Recibido en obra</span>':''}
   </div>`;
 }
 const pFilled=()=>curP?curP.items.filter(i=>(i.material||'').trim()):[];
@@ -416,7 +436,7 @@ function renderHis(){
   $('#hlist').innerHTML=L.length?L.map(p=>{const it=p.items.filter(i=>(i.material||'').trim()),ok=it.filter(i=>i.ok).length,pv=[...new Set(it.map(i=>(i.prov||'').trim()).filter(Boolean))];
     return `<div class="hc ${curP&&p.id===curP.id?'cur':''}" data-id="${esc(p.id)}"><h3>Pedido N° ${esc(p.num)}</h3>
     <p class="hm">${esc(fmt(p.fecha))}${p.obra?' · '+esc(p.obra):''}${pv.length?' · '+esc(pv.join(', ')):''}</p>
-    <p class="hs">${it.length} materiales · <b style="color:var(--ok)">${ok} pedidos</b> · <b style="color:var(--acc)">${it.length-ok} pendientes</b></p>
+    <p class="hs">${it.length} materiales · <b style="color:var(--ok)">${ok} pedidos</b> · <b style="color:var(--acc)">${it.length-ok} pendientes</b> · ${it.filter(i=>i.rec).length} recibidos</p>
     <div class="prog"><i style="width:${it.length?Math.round(ok/it.length*100):0}%"></i></div>
     <p class="hm">${esc(it.slice(0,4).map(i=>i.material).join(', '))}${it.length>4?'…':''}</p>
     <div class="ha"><button type="button" class="op">Abrir y modificar</button><button type="button" class="dl">Borrar</button></div></div>`}).join('')
@@ -430,12 +450,12 @@ async function xlsPed(){
   const L=pFilled();if(!L.length){msg('El pedido no tiene materiales.');return}msg('Preparando Excel…');
   try{await lib(XL,'ExcelJS');
     const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('Pedido');
-    ws.columns=[5,26,34,11,10,14].map(w=>({width:w}));
-    ws.mergeCells('A1:F1');ws.getCell('A1').value='PEDIDO DE MATERIAL N° '+curP.num;ws.getCell('A1').font={bold:true,size:14};
+    ws.columns=[5,26,34,11,10,14,34].map(w=>({width:w}));
+    ws.mergeCells('A1:G1');ws.getCell('A1').value='PEDIDO DE MATERIAL N° '+curP.num;ws.getCell('A1').font={bold:true,size:14};
     ws.getCell('A2').value='Obra: '+($('#obra').value||'');ws.getCell('A3').value='Fecha: '+fmt(curP.fecha);
-    const hd=['N°','Proveedor','Material','Cantidad','Unidad','Estado'];
+    const hd=['N°','Proveedor','Material','Cantidad','Unidad','Estado','Observación'];
     const h=ws.getRow(5);h.values=hd;h.font={bold:true,color:{argb:'FFFFFFFF'}};hd.forEach((_,c)=>{h.getCell(c+1).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF1E2A30'}}});
-    let r=6;for(const [n,i] of L.entries()){const row=ws.getRow(r);row.values=[n+1,i.prov||'',i.material,num(i.cant),i.und,i.ok?'✓ Pedido':'Pendiente'];
+    let r=6;for(const [n,i] of L.entries()){const row=ws.getRow(r);row.values=[n+1,i.prov||'',i.material,num(i.cant),i.und,i.ok?'✓ Pedido':'Pendiente',i.nota||''];
       row.getCell(6).font={bold:true,color:{argb:i.ok?'FF1D7A4B':'FFB24C05'}};row.alignment={vertical:'top',wrapText:true};r++}
     ws.views=[{state:'frozen',ySplit:5}];r+=2;
     ws.getCell('B'+r).value='______________________';ws.getCell('E'+r).value='______________________';ws.getCell('B'+(r+1)).value='Solicita';ws.getCell('E'+(r+1)).value='Autoriza';
@@ -454,9 +474,10 @@ async function pdfPed(){
     const ok=L.filter(i=>i.ok).length;doc.text(L.length+' materiales · '+ok+' pedidos · '+(L.length-ok)+' pendientes',W-M,19,{align:'right'});
     y=32;head();
     for(const [n,i] of L.entries()){
-      const mt=doc.splitTextToSize(i.material,108),pv=(i.prov||'').trim(),rh=Math.max(8,mt.length*4.5+3.5+(pv?5:0));need(rh+2);
+      const mt=doc.splitTextToSize(i.material,108),pv=(i.prov||'').trim(),nl=(i.nota||'').trim()?doc.splitTextToSize('Obs.: '+i.nota.trim(),140):[],rh=Math.max(8,mt.length*4.5+3.5+(pv?5:0)+nl.length*4.2);need(rh+2);
       doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(20);doc.text(String(n+1),M+2,y+5.5);doc.text(mt,M+10,y+5.5);
       if(pv){doc.setFontSize(8.5);doc.setTextColor(110);doc.text('Proveedor: '+pv,M+10,y+5.5+mt.length*4.5);doc.setFontSize(10);doc.setTextColor(20)}
+      if(nl.length){doc.setFontSize(8.5);doc.setTextColor(60);doc.text(nl,M+10,y+5.5+mt.length*4.5+(pv?5:0));doc.setFontSize(10);doc.setTextColor(20)}
       doc.text(String(num(i.cant)),M+126,y+5.5,{align:'right'});doc.text(i.und||'',M+130,y+5.5);
       doc.setFont('helvetica','bold');doc.setTextColor(i.ok?29:178,i.ok?122:76,i.ok?75:5);doc.text(i.ok?'Pedido':'Pendiente',M+156,y+5.5);doc.setTextColor(20);
       y+=rh;doc.setDrawColor(210);doc.setLineWidth(.2);doc.line(M,y,W-M,y)}
@@ -465,6 +486,25 @@ async function pdfPed(){
     const pc=doc.getNumberOfPages();for(let p=1;p<=pc;p++){doc.setPage(p);doc.setFontSize(8);doc.setTextColor(130);doc.text('Página '+p+' de '+pc,W-M,292,{align:'right'})}
     await save('Pedido_material_'+curP.num+'_'+curP.fecha+'.pdf',doc.output('blob'));
   }catch(e){msg('No se pudo generar el PDF: '+(e.message||'error'))}}
+
+/* ===== recibir desde pedido ===== */
+function unlinkRec(rid){for(const p of peds)for(const i of p.items)if(i.recId===rid){i.rec=false;i.recId='';savePed(p)}}
+function renderFromP(){
+  const L=peds.filter(p=>p.items.some(i=>(i.material||'').trim())).sort((a,b)=>b.ts-a.ts);
+  $('#fromp').hidden=!L.length;if(!L.length)return;
+  let sel=LS.get('rm_rped','');if(!L.find(p=>p.id===sel)){const pend=L.find(p=>p.items.some(i=>(i.material||'').trim()&&!i.rec));sel=(pend||L[0]).id}
+  $('#rpSel').innerHTML=L.map(p=>{const it=p.items.filter(i=>(i.material||'').trim()),r=it.filter(i=>i.rec).length;
+    return `<option value="${esc(p.id)}"${p.id===sel?' selected':''}>Pedido N° ${esc(p.num)} · ${esc(fmt(p.fecha))} · ${r}/${it.length} recibidos</option>`}).join('');
+  const p=L.find(x=>x.id===sel),it=p.items.filter(i=>(i.material||'').trim());
+  const pend=it.filter(i=>!i.rec).length;$('#rpCnt').textContent=pend?pend+' por recibir':'todo recibido ✓';
+  $('#rpList').innerHTML=it.map(i=>`<div class="pi ${i.rec?'on':''}" data-id="${esc(i.id)}"><div><b>${esc(i.material)}</b><small>${esc(i.cant)} ${esc(i.und)}${i.prov?' · '+esc(i.prov):''}${i.nota?' · '+esc(i.nota):''}</small></div><button type="button" class="rk">${i.rec?'✓ Recibido':'Recibir'}</button></div>`).join('');
+}
+$('#rpSel').addEventListener('change',()=>{LS.set('rm_rped',$('#rpSel').value);renderFromP()});
+$('#rpList').addEventListener('click',e=>{const b=e.target.closest('.rk');if(!b)return;const p=peds.find(x=>x.id===$('#rpSel').value);if(!p)return;
+  const i=p.items.find(x=>x.id===b.closest('.pi').dataset.id);if(!i)return;
+  if(!i.rec){const r={id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),fecha:F(),ts:Date.now(),prov:i.prov||'',material:i.material,cant:i.cant,und:i.und,estado:'bueno',dev:0,obs:'',nota:'',fotos:[],pedNum:p.num,pedId:p.id,obra:$('#obra').value.trim()};
+    items.push(r);put(r);i.rec=true;i.recId=r.id;savePed(p);mats();renderList();msg('«'+i.material+'» agregado a la recepción.')}
+  else{const r=items.find(x=>x.id===i.recId);if(r){items.splice(items.indexOf(r),1);IDB.del(r.id).catch(()=>{})}i.rec=false;i.recId='';savePed(p);renderList();msg('Se quitó «'+i.material+'» de la recepción.')}});
 
 $('#share').addEventListener('click',()=>{if(lastFile)navigator.share({files:[lastFile],title:lastFile.name}).catch(()=>{})});
 mats();renderList();
