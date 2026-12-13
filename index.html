@@ -47,7 +47,7 @@ body[data-v=ped] #fRec,body[data-v=ped] #stRec,body[data-v=his] #fRec,body[data-
 body[data-v=ped] .meta,body[data-v=his] .meta{grid-template-columns:1fr;margin-bottom:14px}
 body:not([data-v=rec]) #v-rec,body:not([data-v=ped]) #v-ped,body:not([data-v=his]) #v-his{display:none}
 .stripe{height:7px;background:repeating-linear-gradient(-45deg,var(--acc) 0 12px,var(--slate) 12px 24px)}
-#net{font-size:13px;color:#b9c3c8;margin:8px 0 0}
+#net{font-size:13px;color:#b9c3c8;margin:0;padding:8px 0 10px}#net.ok{color:#7fdba9}#net.warn{color:#ffb47a}
 </style>
 <header class="top"><div class="wrap">
   <h1 id="ttl">Recepción de material</h1>
@@ -61,6 +61,7 @@ body:not([data-v=rec]) #v-rec,body:not([data-v=ped]) #v-ped,body:not([data-v=his
     <div class="sg"><b id="sB">0</b><span>buen estado</span></div>
     <div class="sr"><b id="sM">0</b><span>con devolución</span></div>
   </div>
+  <p id="net"></p>
 </div></header>
 <div class="stripe"></div>
 
@@ -585,7 +586,15 @@ const rpItem=el=>{const p=peds.find(x=>x.id===rpCur);const i=p&&p.items.find(x=>
 $('#share').addEventListener('click',()=>{if(lastFile)navigator.share({files:[lastFile],title:lastFile.name}).catch(()=>{})});
 mats();renderList();
 IDB.open().then(()=>Promise.all([IDB.all('items'),IDB.all('pedidos')])).then(([a,b])=>{items=(a||[]).map(i=>({...i,fotos:i.fotos||[]}));peds=(b||[]).map(p=>({...p,items:p.items||[]}));curP=peds.find(p=>p.id===LS.get('rm_ped',''))||peds.slice().sort((x,y)=>y.ts-x.ts)[0]||null;mats();go(LS.get('rm_view','rec'))}).catch(()=>msg('Este navegador no permite guardar datos; use Chrome.'));
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+async function offState(){const el=$('#net');try{
+  const off=!navigator.onLine;const ks=await caches.keys();let core=false,libs=0;
+  for(const k of ks){const c=await caches.open(k);if(await c.match('index.html'))core=true;for(const u of [XL,PD])if(await c.match(u,{ignoreVary:true}))libs++}
+  if(core&&libs>=2){el.className='ok';el.textContent=off?'Sin señal: trabajando sin internet ✓ (todo se guarda en el teléfono)':'✓ Lista para usar sin internet'}
+  else if(core){el.className='warn';el.textContent=off?'Sin señal: puede registrar todo; Excel y PDF se generan cuando vuelva la señal':'Lista sin internet. Mantenga la señal unos segundos para guardar Excel y PDF…'}
+  else{el.className='warn';el.textContent=off?'Sin señal':'Preparando la app para usarla sin internet… manténgala abierta con señal unos segundos'}
+}catch(e){el.textContent=''}}
+window.addEventListener('online',offState);window.addEventListener('offline',offState);
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{setTimeout(offState,2500);setTimeout(offState,8000)}).catch(()=>offState());navigator.serviceWorker.addEventListener('controllerchange',()=>setTimeout(offState,1500))}else offState();
 }
 </script>
 </body>
